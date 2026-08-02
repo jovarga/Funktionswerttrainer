@@ -41,7 +41,7 @@ describe("question templates", () => {
     expect(prompts.filter((prompt) => prompt.includes("x-Achse"))).toHaveLength(3);
 
     const documentedPrompts = readFileSync(new URL("../questions.md", import.meta.url), "utf8")
-      .split("\n")
+      .split(/\r?\n/)
       .filter((line) => /^\d+\. /.test(line))
       .map((line) => line.replace(/^\d+\. /, ""))
       .map((line) => line.replaceAll("`", ""))

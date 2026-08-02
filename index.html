@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f0e8" />
+    <meta name="description" content="Funktionswerttrainer für die Mathematik-Matura" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>Funktionswerttrainer</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="app-header">
+        <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
+          <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
+          <span>Funktionswerttrainer</span>
+        </a>
+        <span class="topic">Kurvendiskussion</span>
+      </header>
+
+      <main class="exercise">
+        <section class="function-panel" aria-labelledby="function-label">
+          <div class="function-panel__content">
+            <p class="eyebrow" id="function-label">Gegeben ist</p>
+            <div class="formula" id="formula" aria-label="f von x ist gleich x Quadrat plus 2 x minus 5">
+              f(x) = x² + 2x − 5
+            </div>
+          </div>
+          <div class="graph-accent" aria-hidden="true">
+            <span class="graph-accent__axis graph-accent__axis--x"></span>
+            <span class="graph-accent__axis graph-accent__axis--y"></span>
+            <span class="graph-accent__curve"></span>
+            <span class="graph-accent__point"></span>
+          </div>
+        </section>
+
+        <section class="answer-panel" aria-labelledby="question-heading">
+          <div class="queue-header">
+            <p class="eyebrow">Deine Aufgaben</p>
+            <p class="progress" id="progress">1 von 8</p>
+          </div>
+
+          <div class="question-flow" id="question-flow">
+            <article class="current-question">
+              <p class="question-number">Frage 1</p>
+              <h1 id="question-heading">Was ist die Höhe der Funktion an der Stelle 3?</h1>
+              <form class="answer-form">
+                <label for="answer-0">Deine Antwort</label>
+                <div class="answer-inputs">
+                  <div class="answer-row">
+                    <input
+                      id="answer-0"
+                      name="answer"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      required
+                    />
+                  </div>
+                </div>
+                <div class="answer-tools">
+                  <button class="icon-button add-answer" type="button" aria-label="Weiteres Eingabefeld hinzufügen">+</button>
+                  <label class="no-solution">
+                    <input type="checkbox" name="no-solution" />
+                    <span>Keine Lösung</span>
+                  </label>
+                </div>
+                <button class="submit-answer" type="submit">Antwort prüfen</button>
+              </form>
+            </article>
+          </div>
+          <p class="visually-hidden" id="answer-status" role="status" aria-live="polite"></p>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <span>Aufgabe 01</span>
+        <span>Funktionswerte</span>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

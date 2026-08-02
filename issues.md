@@ -1,0 +1,4 @@
+- Keine Loesung zu oft
+- Verteilung schlecht (6 mal funktion)
+- Fragenkatalog z.T. zu komplex
+- Genaue Werte sollten angezeigt werden nach Beantwortung (Toleranzbereiche) + Rechenweg (also f(3) oder 3=f(x))

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Funktionswerttrainer",
+  "version": "0.1.0",
+  "identifier": "at.funktionswerttrainer.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Funktionswerttrainer",
+        "width": 1180,
+        "height": 760,
+        "minWidth": 360,
+        "minHeight": 620,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "Education",
+    "copyright": "Copyright 2026",
+    "shortDescription": "Übungen zu Funktionswerten und Ableitungen",
+    "longDescription": "Funktionswerttrainer für Funktionswerte, Ableitungen und Kurvendiskussion.",
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

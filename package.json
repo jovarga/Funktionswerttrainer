@@ -1,0 +1,26 @@
+{
+  "name": "funktionswerttrainer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "desktop": "tauri dev",
+    "desktop:build": "tauri build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "flo-poly": "^8.1.4",
+    "katex": "^0.16.22"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.4",
+    "@types/katex": "^0.16.7",
+    "typescript": "^5.8.3",
+    "vite": "^7.0.0",
+    "vite-plugin-pwa": "^1.0.1",
+    "vitest": "^4.1.10"
+  }
+}

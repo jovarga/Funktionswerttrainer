@@ -16,7 +16,13 @@
           <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
           <span>Funktionswerttrainer</span>
         </a>
-        <span class="topic">Kurvendiskussion</span>
+        <div class="header-actions">
+          <span class="topic">Kurvendiskussion</span>
+          <button class="settings-button" id="settings-button" type="button" aria-label="Einstellungen öffnen">
+            <span class="settings-button__icon" aria-hidden="true">⚙</span>
+            <span class="settings-button__label">Einstellungen</span>
+          </button>
+        </div>
       </header>
 
       <main class="exercise">
@@ -71,6 +77,10 @@
             </article>
           </div>
           <p class="visually-hidden" id="answer-status" role="status" aria-live="polite"></p>
+          <button class="new-function" id="new-function" type="button">
+            <span class="new-function__icon" aria-hidden="true">↻</span>
+            <span>Funktion überspringen</span>
+          </button>
         </section>
       </main>
 
@@ -78,6 +88,31 @@
         <span>Aufgabe 01</span>
         <span>Funktionswerte</span>
       </footer>
+
+      <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title">
+        <div class="settings-dialog__header">
+          <h2 id="settings-title">Einstellungen</h2>
+          <button class="settings-dialog__close" id="settings-close" type="button" aria-label="Einstellungen schließen">×</button>
+        </div>
+
+        <fieldset class="settings-group">
+          <legend>Terminologie</legend>
+          <div class="level-control" id="level-control" data-level="3">
+            <label><input type="radio" name="terminology-level" value="1" /><span>Level 1</span></label>
+            <label><input type="radio" name="terminology-level" value="2" /><span>Level 2</span></label>
+            <label><input type="radio" name="terminology-level" value="3" checked /><span>Level 3</span></label>
+          </div>
+        </fieldset>
+
+        <label class="settings-check">
+          <input id="show-calculation-paths" type="checkbox" checked />
+          <span>Rechenweg anzeigen</span>
+        </label>
+        <label class="settings-check">
+          <input id="include-change-questions" type="checkbox" />
+          <span>Differenzenquotient, absolute und relative Änderung</span>
+        </label>
+      </dialog>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

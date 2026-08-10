@@ -4,129 +4,338 @@ export const EXERCISE_TYPES = [
   "first-direct",
   "first-inverse",
   "second-direct",
-  "second-inverse"
+  "second-inverse",
+  "difference-direct",
+  "absolute-change-direct",
+  "relative-change-direct"
 ] as const;
 
 export type ExerciseType = (typeof EXERCISE_TYPES)[number];
-export type AnswerMode = "direct" | "target" | "zero";
+export type TerminologyLevel = 1 | 2 | 3;
+export type AnswerMode =
+  | "direct"
+  | "target"
+  | "zero"
+  | "difference"
+  | "absolute-change"
+  | "relative-change";
 
 export type TemplateContext = {
   functionName: string;
   argumentName: string;
   argumentValue: string;
+  secondArgumentValue: string;
   targetValue: string;
 };
 
 export type QuestionTemplate = {
   answerMode: AnswerMode;
+  terminologyLevel: TerminologyLevel;
   render: (context: TemplateContext) => string;
+};
+
+type DirectQuantity = {
+  terminologyLevel: TerminologyLevel;
+  questionStart: (context: TemplateContext) => string;
+  commandObject: (context: TemplateContext) => string;
+};
+
+type InverseQuantity = {
+  terminologyLevel: TerminologyLevel;
+  questionPredicate: (context: TemplateContext) => string;
+  relativePredicate: (context: TemplateContext) => string;
 };
 
 const VERBS = ["Bestimmen", "Ermitteln", "Berechnen"] as const;
 
-function template(answerMode: AnswerMode, render: QuestionTemplate["render"]): QuestionTemplate {
-  return { answerMode, render };
+function template(
+  answerMode: AnswerMode,
+  render: QuestionTemplate["render"],
+  terminologyLevel: TerminologyLevel = 1
+): QuestionTemplate {
+  return { answerMode, terminologyLevel, render };
 }
 
 function commands(
   answerMode: AnswerMode,
-  render: (verb: (typeof VERBS)[number], context: TemplateContext) => string
+  render: (verb: (typeof VERBS)[number], context: TemplateContext) => string,
+  terminologyLevel: TerminologyLevel = 1
 ): QuestionTemplate[] {
-  return VERBS.map((verb) => template(answerMode, (context) => render(verb, context)));
+  return VERBS.map((verb) => template(
+    answerMode,
+    (context) => render(verb, context),
+    terminologyLevel
+  ));
 }
 
 function derivativeName(functionName: string, order: 1 | 2): string {
-  return `${functionName}${"'".repeat(order)}`;
+  return `${functionName}${order === 1 ? "ʹ" : "ʺ"}`;
 }
 
-const functionDirect: QuestionTemplate[] = [
-  template("direct", ({ argumentValue }) => `Welche Höhe hat die Funktion an der Stelle ${argumentValue}?`),
-  ...commands("direct", (verb, { argumentValue }) => `${verb} Sie die Höhe der Funktion an der Stelle ${argumentValue}.`),
-  template("direct", ({ argumentName, argumentValue }) => `Welche Höhe hat die Funktion bei ${argumentName} = ${argumentValue}?`),
-  ...commands("direct", (verb, { argumentName, argumentValue }) => `${verb} Sie die Höhe der Funktion bei ${argumentName} = ${argumentValue}.`),
-  template("direct", ({ argumentValue }) => `Welchen Funktionswert hat die Funktion an der Stelle ${argumentValue}?`),
-  ...commands("direct", (verb, { argumentValue }) => `${verb} Sie den Funktionswert an der Stelle ${argumentValue}.`),
-  template("direct", ({ argumentName, argumentValue }) => `Welchen Funktionswert hat die Funktion bei ${argumentName} = ${argumentValue}?`),
-  ...commands("direct", (verb, { argumentName, argumentValue }) => `${verb} Sie den Funktionswert bei ${argumentName} = ${argumentValue}.`),
-  ...commands("direct", (verb, { functionName, argumentName, argumentValue }) => `${verb} Sie den Wert von ${functionName} an der Stelle ${argumentName} = ${argumentValue}.`)
-];
+const LOCATIONS = [
+  ({ argumentValue }: TemplateContext) => `an der Stelle ${argumentValue}`,
+  ({ argumentName, argumentValue }: TemplateContext) => `bei ${argumentName} = ${argumentValue}`,
+  ({ argumentName, argumentValue }: TemplateContext) => `an der Stelle ${argumentName} = ${argumentValue}`
+] as const;
 
-const functionInverse: QuestionTemplate[] = [
-  template("target", ({ argumentName, targetValue }) => `Für welche Werte von ${argumentName} hat die Funktion die Höhe ${targetValue}?`),
-  ...commands("target", (verb, { argumentName, targetValue }) => `${verb} Sie alle Werte von ${argumentName}, für die die Funktion die Höhe ${targetValue} hat.`),
-  template("target", ({ argumentName, targetValue }) => `Für welche Werte von ${argumentName} hat die Funktion den Funktionswert ${targetValue}?`),
-  ...commands("target", (verb, { argumentName, targetValue }) => `${verb} Sie alle Werte von ${argumentName}, für die die Funktion den Funktionswert ${targetValue} hat.`),
-  template("zero", () => "Was sind die Nullstellen der Funktion?"),
-  ...commands("zero", (verb, { functionName }) => `${verb} Sie die Nullstellen der Funktion ${functionName}.`),
-  ...commands("zero", (verb, { functionName }) => `${verb} Sie die Stellen, an denen der Graph der Funktion ${functionName} die x-Achse schneidet.`)
-];
+const TWO_POINT_LOCATIONS = [
+  ({ argumentValue, secondArgumentValue }: TemplateContext) =>
+    `zwischen den Stellen ${argumentValue} und ${secondArgumentValue}`,
+  ({ argumentName, argumentValue, secondArgumentValue }: TemplateContext) =>
+    `zwischen ${argumentName} = ${argumentValue} und ${argumentName} = ${secondArgumentValue}`,
+  ({ argumentValue, secondArgumentValue }: TemplateContext) =>
+    `im Intervall [${argumentValue}; ${secondArgumentValue}]`
+] as const;
 
-function derivativeDirectTemplates(order: 1 | 2): QuestionTemplate[] {
-  if (order === 2) {
-    return [
-      template("direct", ({ argumentValue }) => `Welchen Wert hat die zweite Ableitung an der Stelle ${argumentValue}?`),
-      ...commands("direct", (verb, { argumentValue }) => `${verb} Sie den Wert der zweiten Ableitung an der Stelle ${argumentValue}.`),
-      template("direct", ({ argumentName, argumentValue }) => `Welchen Wert hat die zweite Ableitung bei ${argumentName} = ${argumentValue}?`),
-      ...commands("direct", (verb, { argumentName, argumentValue }) => `${verb} Sie den Wert der zweiten Ableitung bei ${argumentName} = ${argumentValue}.`),
-      ...commands("direct", (verb, { functionName, argumentName, argumentValue }) => `${verb} Sie den Wert von ${derivativeName(functionName, 2)} an der Stelle ${argumentName} = ${argumentValue}.`),
-      template("direct", ({ argumentValue }) => `Welche Krümmung hat die Funktion an der Stelle ${argumentValue}?`),
-      ...commands("direct", (verb, { argumentValue }) => `${verb} Sie die Krümmung der Funktion an der Stelle ${argumentValue}.`),
-      template("direct", ({ argumentName, argumentValue }) => `Welche Krümmung hat die Funktion bei ${argumentName} = ${argumentValue}?`),
-      ...commands("direct", (verb, { argumentName, argumentValue }) => `${verb} Sie die Krümmung der Funktion bei ${argumentName} = ${argumentValue}.`)
-    ];
+const CHANGE_LOCATIONS = [
+  ({ argumentValue, secondArgumentValue }: TemplateContext) =>
+    `von der Stelle ${argumentValue} bis zur Stelle ${secondArgumentValue}`,
+  ({ argumentName, argumentValue, secondArgumentValue }: TemplateContext) =>
+    `von ${argumentName} = ${argumentValue} bis ${argumentName} = ${secondArgumentValue}`,
+  ({ argumentValue, secondArgumentValue }: TemplateContext) =>
+    `im Intervall [${argumentValue}; ${secondArgumentValue}]`
+] as const;
+
+function directTemplates(quantities: readonly DirectQuantity[]): QuestionTemplate[] {
+  return quantities.flatMap((quantity) => LOCATIONS.flatMap((location) => [
+    template(
+      "direct",
+      (context) => `${quantity.questionStart(context)} ${location(context)}?`,
+      quantity.terminologyLevel
+    ),
+    ...commands(
+      "direct",
+      (verb, context) => `${verb} Sie ${quantity.commandObject(context)} ${location(context)}.`,
+      quantity.terminologyLevel
+    )
+  ]));
+}
+
+function inverseTemplates(quantities: readonly InverseQuantity[]): QuestionTemplate[] {
+  return quantities.flatMap((quantity) => [
+    template(
+      "target",
+      (context) => `Für welche Werte von ${context.argumentName} ${quantity.questionPredicate(context)}?`,
+      quantity.terminologyLevel
+    ),
+    ...commands(
+      "target",
+      (verb, context) => `${verb} Sie alle Werte von ${context.argumentName}, für die ${quantity.relativePredicate(context)}.`,
+      quantity.terminologyLevel
+    )
+  ]);
+}
+
+function twoPointTemplates(
+  answerMode: "difference" | "absolute-change" | "relative-change",
+  quantities: readonly DirectQuantity[],
+  locations: readonly ((context: TemplateContext) => string)[]
+): QuestionTemplate[] {
+  return quantities.flatMap((quantity) => locations.flatMap((location) => [
+    template(
+      answerMode,
+      (context) => `${quantity.questionStart(context)} ${location(context)}?`,
+      quantity.terminologyLevel
+    ),
+    ...commands(
+      answerMode,
+      (verb, context) => `${verb} Sie ${quantity.commandObject(context)} ${location(context)}.`,
+      quantity.terminologyLevel
+    )
+  ]));
+}
+
+const functionDirect = directTemplates([
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welche Höhe hat die Funktion",
+    commandObject: () => "die Höhe der Funktion"
+  },
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welchen Funktionswert hat die Funktion",
+    commandObject: () => "den Funktionswert"
+  },
+  {
+    terminologyLevel: 2,
+    questionStart: ({ functionName }) => `Welchen Wert hat ${functionName}`,
+    commandObject: ({ functionName }) => `den Wert von ${functionName}`
   }
+]);
 
-  return [
-    template("direct", ({ argumentValue }) => `Welche Steigung hat die Funktion an der Stelle ${argumentValue}?`),
-    ...commands("direct", (verb, { argumentValue }) => `${verb} Sie die Steigung der Funktion an der Stelle ${argumentValue}.`),
-    template("direct", ({ argumentName, argumentValue }) => `Welche Steigung hat die Funktion bei ${argumentName} = ${argumentValue}?`),
-    ...commands("direct", (verb, { argumentName, argumentValue }) => `${verb} Sie die Steigung der Funktion bei ${argumentName} = ${argumentValue}.`),
-    template("direct", ({ argumentValue }) => `Welche momentane Änderungsrate hat die Funktion an der Stelle ${argumentValue}?`),
-    ...commands("direct", (verb, { argumentValue }) => `${verb} Sie die momentane Änderungsrate der Funktion an der Stelle ${argumentValue}.`),
-    template("direct", ({ argumentName, argumentValue }) => `Welche momentane Änderungsrate hat die Funktion bei ${argumentName} = ${argumentValue}?`),
-    ...commands("direct", (verb, { argumentName, argumentValue }) => `${verb} Sie die momentane Änderungsrate der Funktion bei ${argumentName} = ${argumentValue}.`),
-    template("direct", ({ argumentValue }) => `Welchen Differenzialquotienten hat die Funktion an der Stelle ${argumentValue}?`),
-    ...commands("direct", (verb, { argumentValue }) => `${verb} Sie den Differenzialquotienten der Funktion an der Stelle ${argumentValue}.`),
-    template("direct", ({ argumentName, argumentValue }) => `Welchen Differenzialquotienten hat die Funktion bei ${argumentName} = ${argumentValue}?`),
-    ...commands("direct", (verb, { argumentName, argumentValue }) => `${verb} Sie den Differenzialquotienten der Funktion bei ${argumentName} = ${argumentValue}.`),
-    template("direct", ({ argumentValue }) => `Welche Tangentensteigung hat die Funktion an der Stelle ${argumentValue}?`),
-    ...commands("direct", (verb, { argumentValue }) => `${verb} Sie die Tangentensteigung an der Stelle ${argumentValue}.`),
-    template("direct", ({ argumentName, argumentValue }) => `Welche Tangentensteigung hat die Funktion bei ${argumentName} = ${argumentValue}?`),
-    ...commands("direct", (verb, { argumentName, argumentValue }) => `${verb} Sie die Tangentensteigung bei ${argumentName} = ${argumentValue}.`),
-    ...commands("direct", (verb, { functionName, argumentName, argumentValue }) => `${verb} Sie den Wert von ${derivativeName(functionName, 1)} an der Stelle ${argumentName} = ${argumentValue}.`)
-  ];
-}
-
-const firstInverse: QuestionTemplate[] = [
-  template("target", ({ argumentName, targetValue }) => `Für welche Werte von ${argumentName} hat die Steigung den Wert ${targetValue}?`),
-  ...commands("target", (verb, { argumentName, targetValue }) => `${verb} Sie alle Werte von ${argumentName}, für die die Steigung den Wert ${targetValue} hat.`),
-  template("target", ({ argumentName, targetValue }) => `Für welche Werte von ${argumentName} hat die momentane Änderungsrate den Wert ${targetValue}?`),
-  ...commands("target", (verb, { argumentName, targetValue }) => `${verb} Sie alle Werte von ${argumentName}, für die die momentane Änderungsrate den Wert ${targetValue} hat.`),
-  template("target", ({ argumentName, targetValue }) => `Für welche Werte von ${argumentName} hat der Differenzialquotient den Wert ${targetValue}?`),
-  ...commands("target", (verb, { argumentName, targetValue }) => `${verb} Sie alle Werte von ${argumentName}, für die der Differenzialquotient den Wert ${targetValue} hat.`),
-  template("target", ({ argumentName, targetValue }) => `Für welche Werte von ${argumentName} hat die Funktion eine Tangentensteigung von ${targetValue}?`),
-  ...commands("target", (verb, { argumentName, targetValue }) => `${verb} Sie alle Werte von ${argumentName}, für die die Tangentensteigung ${targetValue} beträgt.`),
-  template("zero", () => "Was sind die Extremstellen der Funktion?"),
-  ...commands("zero", (verb, { functionName }) => `${verb} Sie die lokalen Extremstellen der Funktion ${functionName}.`),
-  ...commands("zero", (verb, { functionName }) => `${verb} Sie die Stellen, an denen der Graph von ${functionName} eine waagrechte Tangente hat.`)
+const functionInverse = [
+  ...inverseTemplates([
+    {
+      terminologyLevel: 1,
+      questionPredicate: ({ targetValue }) => `hat die Funktion die Höhe ${targetValue}`,
+      relativePredicate: ({ targetValue }) => `die Funktion die Höhe ${targetValue} hat`
+    },
+    {
+      terminologyLevel: 1,
+      questionPredicate: ({ targetValue }) => `hat die Funktion den Funktionswert ${targetValue}`,
+      relativePredicate: ({ targetValue }) => `die Funktion den Funktionswert ${targetValue} hat`
+    },
+    {
+      terminologyLevel: 2,
+      questionPredicate: ({ functionName, targetValue }) => `hat ${functionName} den Wert ${targetValue}`,
+      relativePredicate: ({ functionName, targetValue }) => `${functionName} den Wert ${targetValue} hat`
+    }
+  ]),
+  template("zero", () => "Was sind die Nullstellen der Funktion?", 3),
+  ...commands("zero", (verb, { functionName }) => `${verb} Sie die Nullstellen der Funktion ${functionName}.`, 3),
+  ...commands("zero", (verb, { functionName }) => `${verb} Sie die Stellen, an denen der Graph der Funktion ${functionName} die x-Achse schneidet.`, 3)
 ];
 
-const secondInverse: QuestionTemplate[] = [
-  template("target", ({ argumentName, targetValue }) => `Für welche Werte von ${argumentName} hat die zweite Ableitung den Wert ${targetValue}?`),
-  ...commands("target", (verb, { argumentName, targetValue }) => `${verb} Sie alle Werte von ${argumentName}, für die die zweite Ableitung den Wert ${targetValue} hat.`),
-  template("target", ({ argumentName, targetValue }) => `Für welche Werte von ${argumentName} hat die Krümmung den Wert ${targetValue}?`),
-  ...commands("target", (verb, { argumentName, targetValue }) => `${verb} Sie alle Werte von ${argumentName}, für die die Krümmung den Wert ${targetValue} hat.`),
-  template("zero", () => "Was sind die Wendestellen der Funktion?"),
-  ...commands("zero", (verb, { functionName }) => `${verb} Sie die Wendestellen der Funktion ${functionName}.`)
+const firstDirect = directTemplates([
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welche Steigung hat die Funktion",
+    commandObject: () => "die Steigung der Funktion"
+  },
+  {
+    terminologyLevel: 2,
+    questionStart: () => "Welche momentane Änderungsrate hat die Funktion",
+    commandObject: () => "die momentane Änderungsrate der Funktion"
+  },
+  {
+    terminologyLevel: 2,
+    questionStart: () => "Welchen Differenzialquotienten hat die Funktion",
+    commandObject: () => "den Differenzialquotienten der Funktion"
+  },
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welche Tangentensteigung hat die Funktion",
+    commandObject: () => "die Tangentensteigung"
+  },
+  {
+    terminologyLevel: 2,
+    questionStart: ({ functionName }) => `Welchen Wert hat ${derivativeName(functionName, 1)}`,
+    commandObject: ({ functionName }) => `den Wert von ${derivativeName(functionName, 1)}`
+  }
+]);
+
+const firstInverse = [
+  ...inverseTemplates([
+    {
+      terminologyLevel: 1,
+      questionPredicate: ({ targetValue }) => `hat die Steigung den Wert ${targetValue}`,
+      relativePredicate: ({ targetValue }) => `die Steigung den Wert ${targetValue} hat`
+    },
+    {
+      terminologyLevel: 2,
+      questionPredicate: ({ targetValue }) => `hat die momentane Änderungsrate den Wert ${targetValue}`,
+      relativePredicate: ({ targetValue }) => `die momentane Änderungsrate den Wert ${targetValue} hat`
+    },
+    {
+      terminologyLevel: 2,
+      questionPredicate: ({ targetValue }) => `hat der Differenzialquotient den Wert ${targetValue}`,
+      relativePredicate: ({ targetValue }) => `der Differenzialquotient den Wert ${targetValue} hat`
+    },
+    {
+      terminologyLevel: 1,
+      questionPredicate: ({ targetValue }) => `hat die Funktion eine Tangentensteigung von ${targetValue}`,
+      relativePredicate: ({ targetValue }) => `die Tangentensteigung ${targetValue} beträgt`
+    },
+    {
+      terminologyLevel: 2,
+      questionPredicate: ({ functionName, targetValue }) => `hat ${derivativeName(functionName, 1)} den Wert ${targetValue}`,
+      relativePredicate: ({ functionName, targetValue }) => `${derivativeName(functionName, 1)} den Wert ${targetValue} hat`
+    }
+  ]),
+  template("zero", () => "Was sind die Extremstellen der Funktion?", 3),
+  ...commands("zero", (verb, { functionName }) => `${verb} Sie die lokalen Extremstellen der Funktion ${functionName}.`, 3),
+  ...commands("zero", (verb, { functionName }) => `${verb} Sie die Stellen, an denen der Graph von ${functionName} eine waagrechte Tangente hat.`, 3)
 ];
+
+const secondDirect = directTemplates([
+  {
+    terminologyLevel: 2,
+    questionStart: () => "Welchen Wert hat die zweite Ableitung",
+    commandObject: () => "den Wert der zweiten Ableitung"
+  },
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welche Krümmung hat die Funktion",
+    commandObject: () => "die Krümmung der Funktion"
+  },
+  {
+    terminologyLevel: 2,
+    questionStart: ({ functionName }) => `Welchen Wert hat ${derivativeName(functionName, 2)}`,
+    commandObject: ({ functionName }) => `den Wert von ${derivativeName(functionName, 2)}`
+  }
+]);
+
+const secondInverse = [
+  ...inverseTemplates([
+    {
+      terminologyLevel: 2,
+      questionPredicate: ({ targetValue }) => `hat die zweite Ableitung den Wert ${targetValue}`,
+      relativePredicate: ({ targetValue }) => `die zweite Ableitung den Wert ${targetValue} hat`
+    },
+    {
+      terminologyLevel: 1,
+      questionPredicate: ({ targetValue }) => `hat die Krümmung den Wert ${targetValue}`,
+      relativePredicate: ({ targetValue }) => `die Krümmung den Wert ${targetValue} hat`
+    },
+    {
+      terminologyLevel: 2,
+      questionPredicate: ({ functionName, targetValue }) => `hat ${derivativeName(functionName, 2)} den Wert ${targetValue}`,
+      relativePredicate: ({ functionName, targetValue }) => `${derivativeName(functionName, 2)} den Wert ${targetValue} hat`
+    }
+  ]),
+  template("zero", () => "Was sind die Wendestellen der Funktion?", 3),
+  ...commands("zero", (verb, { functionName }) => `${verb} Sie die Wendestellen der Funktion ${functionName}.`, 3)
+];
+
+const differenceDirect = twoPointTemplates("difference", [
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welchen Differenzenquotienten hat die Funktion",
+    commandObject: () => "den Differenzenquotienten der Funktion"
+  },
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welche mittlere Änderungsrate hat die Funktion",
+    commandObject: () => "die mittlere Änderungsrate der Funktion"
+  },
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welche mittlere Änderung hat die Funktion",
+    commandObject: () => "die mittlere Änderung der Funktion"
+  },
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Welche Sekantensteigung hat die Funktion",
+    commandObject: () => "die Sekantensteigung der Funktion"
+  }
+], TWO_POINT_LOCATIONS);
+
+const absoluteChangeDirect = twoPointTemplates("absolute-change", [
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Wie groß ist die absolute Änderung der Funktion",
+    commandObject: () => "die absolute Änderung der Funktion"
+  }
+], CHANGE_LOCATIONS);
+
+const relativeChangeDirect = twoPointTemplates("relative-change", [
+  {
+    terminologyLevel: 1,
+    questionStart: () => "Wie groß ist die relative Änderung der Funktion",
+    commandObject: () => "die relative Änderung der Funktion"
+  }
+], CHANGE_LOCATIONS);
 
 export const QUESTION_TEMPLATES: Record<ExerciseType, QuestionTemplate[]> = {
   "function-direct": functionDirect,
   "function-inverse": functionInverse,
-  "first-direct": derivativeDirectTemplates(1),
+  "first-direct": firstDirect,
   "first-inverse": firstInverse,
-  "second-direct": derivativeDirectTemplates(2),
-  "second-inverse": secondInverse
+  "second-direct": secondDirect,
+  "second-inverse": secondInverse,
+  "difference-direct": differenceDirect,
+  "absolute-change-direct": absoluteChangeDirect,
+  "relative-change-direct": relativeChangeDirect
 };
 
 export function derivativeOrderForType(type: ExerciseType): 0 | 1 | 2 {

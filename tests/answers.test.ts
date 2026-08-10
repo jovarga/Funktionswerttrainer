@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerSetsMatch, parseAnswerNumber } from "../src/answers";
+import { answerSetsMatch, formatAnswerSet, parseAnswerNumber } from "../src/answers";
 
 describe("answer parsing and comparison", () => {
   it("accepts integers and decimal points only", () => {
@@ -20,5 +20,9 @@ describe("answer parsing and comparison", () => {
 
   it("treats duplicate submitted values as one set element", () => {
     expect(answerSetsMatch([1, 2], [2, 1, 1])).toBe(true);
+  });
+
+  it("formats correct answers rounded to two decimal places", () => {
+    expect(formatAnswerSet([Math.sqrt(2), 2])).toBe("1.41; 2");
   });
 });

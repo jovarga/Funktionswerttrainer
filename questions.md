@@ -1,197 +1,183 @@
-# Platzhalter
+# Aktives Schema für die Fragengenerierung
+
+Die Fragen werden aus den folgenden Bausteinen erzeugt. Grammatik und Satzstellung
+werden erst beim Zusammensetzen angewendet. Der frühere, vollständig ausgeschriebene
+Katalog mit 123 Fragen bleibt in [`questions-legacy.md`](questions-legacy.md) erhalten.
+
+## Platzhalter
 
 - `<F>`: Funktionsname, zum Beispiel `f`, `N` oder `p`
 - `<v>`: Argumentname, zum Beispiel `x` oder `t`
 - `<a>`: konkreter Wert des Arguments
 - `<y>`: vorgegebener Funktions- oder Ableitungswert
+- `<B>`: Frageform, `Bestimmen Sie`, `Ermitteln Sie` oder `Berechnen Sie`
+- `<O>`: eine der drei Ortsangaben
 
-Die Nummerierung `1` bis `123` entspricht der Reihenfolge der Fragen im implementierten Fragenkatalog.
+## Befehle und Orte
 
-# Funktion
+Die Frageform wird passend zum grammatischen Geschlecht der Größe als `Welche ...?`
+oder `Welchen ...?` gebildet. Die drei Befehlsformen verwenden den passenden Artikel.
 
-## `<a> -> <F>(<a>)`
+`<O>` wird gleichverteilt aus diesen Formulierungen gezogen:
 
-### Höhe
+- `an der Stelle <a>`
+- `bei <v> = <a>`
+- `an der Stelle <v> = <a>`
 
-1. Welche Höhe hat die Funktion an der Stelle `<a>`?
-2. Bestimmen Sie die Höhe der Funktion an der Stelle `<a>`.
-3. Ermitteln Sie die Höhe der Funktion an der Stelle `<a>`.
-4. Berechnen Sie die Höhe der Funktion an der Stelle `<a>`.
-5. Welche Höhe hat die Funktion bei `<v> = <a>`?
-6. Bestimmen Sie die Höhe der Funktion bei `<v> = <a>`.
-7. Ermitteln Sie die Höhe der Funktion bei `<v> = <a>`.
-8. Berechnen Sie die Höhe der Funktion bei `<v> = <a>`.
+## Terminologiestufen
 
-### Funktionswert
+Die Stufen sind kumulativ. Eine höhere Stufe enthält alle Formulierungen der
+niedrigeren Stufen.
 
-9. Welchen Funktionswert hat die Funktion an der Stelle `<a>`?
-10. Bestimmen Sie den Funktionswert an der Stelle `<a>`.
-11. Ermitteln Sie den Funktionswert an der Stelle `<a>`.
-12. Berechnen Sie den Funktionswert an der Stelle `<a>`.
-13. Welchen Funktionswert hat die Funktion bei `<v> = <a>`?
-14. Bestimmen Sie den Funktionswert bei `<v> = <a>`.
-15. Ermitteln Sie den Funktionswert bei `<v> = <a>`.
-16. Berechnen Sie den Funktionswert bei `<v> = <a>`.
-17. Bestimmen Sie den Wert von `<F>` an der Stelle `<v> = <a>`.
-18. Ermitteln Sie den Wert von `<F>` an der Stelle `<v> = <a>`.
-19. Berechnen Sie den Wert von `<F>` an der Stelle `<v> = <a>`.
+- **Level 1:** Höhe, Funktionswert, Steigung, Tangentensteigung und Krümmung
+- **Level 2:** zusätzlich Wert, Wert der zweiten Ableitung, momentane Änderungsrate und Differenzialquotient
+- **Level 3:** zusätzlich Nullstellen, Wendestellen und Extremstellen samt ihren gleichwertigen Sonderformulierungen
 
-## `<F>(<v>) -> <v>` und Nullstellen
+Die drei Zweipunkttypen Differenzenquotient, absolute Änderung und relative Änderung
+werden unabhängig von der Terminologiestufe gemeinsam ein- oder ausgeschaltet. Sind
+sie aktiv, stammen genau zwei der acht Fragen aus diesen drei Typen.
 
-### Vorgegebene Höhe
+## 1. Funktionswert direkt: `<a> -> <F>(<a>)`
 
-20. Für welche Werte von `<v>` hat die Funktion die Höhe `<y>`?
-21. Bestimmen Sie alle Werte von `<v>`, für die die Funktion die Höhe `<y>` hat.
-22. Ermitteln Sie alle Werte von `<v>`, für die die Funktion die Höhe `<y>` hat.
-23. Berechnen Sie alle Werte von `<v>`, für die die Funktion die Höhe `<y>` hat.
+Schema: `<B> <Funktionsgröße> <O>`
 
-### Vorgegebener Funktionswert
+| Funktionsgröße | Frageform | Objekt der Befehlsform |
+| --- | --- | --- |
+| Höhe | `Welche Höhe hat die Funktion` | `die Höhe der Funktion` |
+| Funktionswert | `Welchen Funktionswert hat die Funktion` | `den Funktionswert` |
+| Wert | `Welchen Wert hat <F>` | `den Wert von <F>` |
 
-24. Für welche Werte von `<v>` hat die Funktion den Funktionswert `<y>`?
-25. Bestimmen Sie alle Werte von `<v>`, für die die Funktion den Funktionswert `<y>` hat.
-26. Ermitteln Sie alle Werte von `<v>`, für die die Funktion den Funktionswert `<y>` hat.
-27. Berechnen Sie alle Werte von `<v>`, für die die Funktion den Funktionswert `<y>` hat.
+Anzahl: 3 Größen x 3 Orte x 4 Befehlsformen = **36**.
 
-### Nullstellen und Schnittstellen mit der Achse
+## 2. Funktionswert invers: `<F>(<v>) = <y> -> <v>`
 
-28. Was sind die Nullstellen der Funktion?
-29. Bestimmen Sie die Nullstellen der Funktion `<F>`.
-30. Ermitteln Sie die Nullstellen der Funktion `<F>`.
-31. Berechnen Sie die Nullstellen der Funktion `<F>`.
-32. Bestimmen Sie die Stellen, an denen der Graph der Funktion `<F>` die x-Achse schneidet.
-33. Ermitteln Sie die Stellen, an denen der Graph der Funktion `<F>` die x-Achse schneidet.
-34. Berechnen Sie die Stellen, an denen der Graph der Funktion `<F>` die x-Achse schneidet.
+Frageform: `Für welche Werte von <v> <Prädikat>?`
 
-# Erste Ableitung
+Befehlsform: `<B> alle Werte von <v>, für die <Relativprädikat>.`
 
-## `<a> -> <F>'(<a>)`
+| Größe | Prädikat | Relativprädikat |
+| --- | --- | --- |
+| Höhe | `hat die Funktion die Höhe <y>` | `die Funktion die Höhe <y> hat` |
+| Funktionswert | `hat die Funktion den Funktionswert <y>` | `die Funktion den Funktionswert <y> hat` |
+| Wert | `hat <F> den Wert <y>` | `<F> den Wert <y> hat` |
 
-### Steigung
+Für `<y> = 0` kommen die sieben bisherigen Sonderformulierungen mit `Nullstellen`
+und den Schnittstellen mit der `x-Achse` hinzu.
 
-35. Welche Steigung hat die Funktion an der Stelle `<a>`?
-36. Bestimmen Sie die Steigung der Funktion an der Stelle `<a>`.
-37. Ermitteln Sie die Steigung der Funktion an der Stelle `<a>`.
-38. Berechnen Sie die Steigung der Funktion an der Stelle `<a>`.
-39. Welche Steigung hat die Funktion bei `<v> = <a>`?
-40. Bestimmen Sie die Steigung der Funktion bei `<v> = <a>`.
-41. Ermitteln Sie die Steigung der Funktion bei `<v> = <a>`.
-42. Berechnen Sie die Steigung der Funktion bei `<v> = <a>`.
+Anzahl: 3 Größen x 4 Befehlsformen + 7 Sonderformulierungen = **19**.
 
-### Momentane Änderungsrate
+## 3. Erste Ableitung direkt: `<a> -> <F>'(<a>)`
 
-43. Welche momentane Änderungsrate hat die Funktion an der Stelle `<a>`?
-44. Bestimmen Sie die momentane Änderungsrate der Funktion an der Stelle `<a>`.
-45. Ermitteln Sie die momentane Änderungsrate der Funktion an der Stelle `<a>`.
-46. Berechnen Sie die momentane Änderungsrate der Funktion an der Stelle `<a>`.
-47. Welche momentane Änderungsrate hat die Funktion bei `<v> = <a>`?
-48. Bestimmen Sie die momentane Änderungsrate der Funktion bei `<v> = <a>`.
-49. Ermitteln Sie die momentane Änderungsrate der Funktion bei `<v> = <a>`.
-50. Berechnen Sie die momentane Änderungsrate der Funktion bei `<v> = <a>`.
+Schema: `<B> <Ableitungsgröße> <O>`
 
-### Differenzialquotient
+| Ableitungsgröße | Frageform | Objekt der Befehlsform |
+| --- | --- | --- |
+| Steigung | `Welche Steigung hat die Funktion` | `die Steigung der Funktion` |
+| momentane Änderungsrate | `Welche momentane Änderungsrate hat die Funktion` | `die momentane Änderungsrate der Funktion` |
+| Differenzialquotient | `Welchen Differenzialquotienten hat die Funktion` | `den Differenzialquotienten der Funktion` |
+| Tangentensteigung | `Welche Tangentensteigung hat die Funktion` | `die Tangentensteigung` |
+| Wert | `Welchen Wert hat <F>'` | `den Wert von <F>'` |
 
-51. Welchen Differenzialquotienten hat die Funktion an der Stelle `<a>`?
-52. Bestimmen Sie den Differenzialquotienten der Funktion an der Stelle `<a>`.
-53. Ermitteln Sie den Differenzialquotienten der Funktion an der Stelle `<a>`.
-54. Berechnen Sie den Differenzialquotienten der Funktion an der Stelle `<a>`.
-55. Welchen Differenzialquotienten hat die Funktion bei `<v> = <a>`?
-56. Bestimmen Sie den Differenzialquotienten der Funktion bei `<v> = <a>`.
-57. Ermitteln Sie den Differenzialquotienten der Funktion bei `<v> = <a>`.
-58. Berechnen Sie den Differenzialquotienten der Funktion bei `<v> = <a>`.
+Anzahl: 5 Größen x 3 Orte x 4 Befehlsformen = **60**.
 
-### Tangentensteigung und Ableitungswert
+## 4. Erste Ableitung invers: `<F>'(<v>) = <y> -> <v>`
 
-59. Welche Tangentensteigung hat die Funktion an der Stelle `<a>`?
-60. Bestimmen Sie die Tangentensteigung an der Stelle `<a>`.
-61. Ermitteln Sie die Tangentensteigung an der Stelle `<a>`.
-62. Berechnen Sie die Tangentensteigung an der Stelle `<a>`.
-63. Welche Tangentensteigung hat die Funktion bei `<v> = <a>`?
-64. Bestimmen Sie die Tangentensteigung bei `<v> = <a>`.
-65. Ermitteln Sie die Tangentensteigung bei `<v> = <a>`.
-66. Berechnen Sie die Tangentensteigung bei `<v> = <a>`.
-67. Bestimmen Sie den Wert von `<F>'` an der Stelle `<v> = <a>`.
-68. Ermitteln Sie den Wert von `<F>'` an der Stelle `<v> = <a>`.
-69. Berechnen Sie den Wert von `<F>'` an der Stelle `<v> = <a>`.
+Es gelten dieselben Frage- und Befehlsformen wie beim inversen Funktionswert.
 
-## `<F>'(<v>) -> <v>` und Extremstellen
+| Größe | Prädikat | Relativprädikat |
+| --- | --- | --- |
+| Steigung | `hat die Steigung den Wert <y>` | `die Steigung den Wert <y> hat` |
+| momentane Änderungsrate | `hat die momentane Änderungsrate den Wert <y>` | `die momentane Änderungsrate den Wert <y> hat` |
+| Differenzialquotient | `hat der Differenzialquotient den Wert <y>` | `der Differenzialquotient den Wert <y> hat` |
+| Tangentensteigung | `hat die Funktion eine Tangentensteigung von <y>` | `die Tangentensteigung <y> beträgt` |
+| Wert | `hat <F>' den Wert <y>` | `<F>' den Wert <y> hat` |
 
-### Vorgegebene Steigung oder Änderungsrate
+Für `<y> = 0` kommen die sieben bisherigen Sonderformulierungen mit `Extremstellen`
+und Stellen mit waagrechter Tangente hinzu.
 
-70. Für welche Werte von `<v>` hat die Steigung den Wert `<y>`?
-71. Bestimmen Sie alle Werte von `<v>`, für die die Steigung den Wert `<y>` hat.
-72. Ermitteln Sie alle Werte von `<v>`, für die die Steigung den Wert `<y>` hat.
-73. Berechnen Sie alle Werte von `<v>`, für die die Steigung den Wert `<y>` hat.
-74. Für welche Werte von `<v>` hat die momentane Änderungsrate den Wert `<y>`?
-75. Bestimmen Sie alle Werte von `<v>`, für die die momentane Änderungsrate den Wert `<y>` hat.
-76. Ermitteln Sie alle Werte von `<v>`, für die die momentane Änderungsrate den Wert `<y>` hat.
-77. Berechnen Sie alle Werte von `<v>`, für die die momentane Änderungsrate den Wert `<y>` hat.
-78. Für welche Werte von `<v>` hat der Differenzialquotient den Wert `<y>`?
-79. Bestimmen Sie alle Werte von `<v>`, für die der Differenzialquotient den Wert `<y>` hat.
-80. Ermitteln Sie alle Werte von `<v>`, für die der Differenzialquotient den Wert `<y>` hat.
-81. Berechnen Sie alle Werte von `<v>`, für die der Differenzialquotient den Wert `<y>` hat.
-82. Für welche Werte von `<v>` hat die Funktion eine Tangentensteigung von `<y>`?
-83. Bestimmen Sie alle Werte von `<v>`, für die die Tangentensteigung `<y>` beträgt.
-84. Ermitteln Sie alle Werte von `<v>`, für die die Tangentensteigung `<y>` beträgt.
-85. Berechnen Sie alle Werte von `<v>`, für die die Tangentensteigung `<y>` beträgt.
+Anzahl: 5 Größen x 4 Befehlsformen + 7 Sonderformulierungen = **27**.
 
-### Extremstellen
+## 5. Zweite Ableitung direkt: `<a> -> <F>''(<a>)`
 
-86. Was sind die Extremstellen der Funktion?
-87. Bestimmen Sie die lokalen Extremstellen der Funktion `<F>`.
-88. Ermitteln Sie die lokalen Extremstellen der Funktion `<F>`.
-89. Berechnen Sie die lokalen Extremstellen der Funktion `<F>`.
-90. Bestimmen Sie die Stellen, an denen der Graph von `<F>` eine waagrechte Tangente hat.
-91. Ermitteln Sie die Stellen, an denen der Graph von `<F>` eine waagrechte Tangente hat.
-92. Berechnen Sie die Stellen, an denen der Graph von `<F>` eine waagrechte Tangente hat.
+Schema: `<B> <Krümmungsgröße> <O>`
 
-# Zweite Ableitung
+| Krümmungsgröße | Frageform | Objekt der Befehlsform |
+| --- | --- | --- |
+| Wert der zweiten Ableitung | `Welchen Wert hat die zweite Ableitung` | `den Wert der zweiten Ableitung` |
+| Krümmung | `Welche Krümmung hat die Funktion` | `die Krümmung der Funktion` |
+| Wert | `Welchen Wert hat <F>''` | `den Wert von <F>''` |
 
-## `<a> -> <F>''(<a>)`
+Anzahl: 3 Größen x 3 Orte x 4 Befehlsformen = **36**.
 
-### Wert der zweiten Ableitung
+## 6. Zweite Ableitung invers: `<F>''(<v>) = <y> -> <v>`
 
-93. Welchen Wert hat die zweite Ableitung an der Stelle `<a>`?
-94. Bestimmen Sie den Wert der zweiten Ableitung an der Stelle `<a>`.
-95. Ermitteln Sie den Wert der zweiten Ableitung an der Stelle `<a>`.
-96. Berechnen Sie den Wert der zweiten Ableitung an der Stelle `<a>`.
-97. Welchen Wert hat die zweite Ableitung bei `<v> = <a>`?
-98. Bestimmen Sie den Wert der zweiten Ableitung bei `<v> = <a>`.
-99. Ermitteln Sie den Wert der zweiten Ableitung bei `<v> = <a>`.
-100. Berechnen Sie den Wert der zweiten Ableitung bei `<v> = <a>`.
-101. Bestimmen Sie den Wert von `<F>''` an der Stelle `<v> = <a>`.
-102. Ermitteln Sie den Wert von `<F>''` an der Stelle `<v> = <a>`.
-103. Berechnen Sie den Wert von `<F>''` an der Stelle `<v> = <a>`.
+Es gelten dieselben Frage- und Befehlsformen wie beim inversen Funktionswert.
 
-### Krümmung
+| Größe | Prädikat | Relativprädikat |
+| --- | --- | --- |
+| Wert der zweiten Ableitung | `hat die zweite Ableitung den Wert <y>` | `die zweite Ableitung den Wert <y> hat` |
+| Krümmung | `hat die Krümmung den Wert <y>` | `die Krümmung den Wert <y> hat` |
+| Wert | `hat <F>'' den Wert <y>` | `<F>'' den Wert <y> hat` |
 
-104. Welche Krümmung hat die Funktion an der Stelle `<a>`?
-105. Bestimmen Sie die Krümmung der Funktion an der Stelle `<a>`.
-106. Ermitteln Sie die Krümmung der Funktion an der Stelle `<a>`.
-107. Berechnen Sie die Krümmung der Funktion an der Stelle `<a>`.
-108. Welche Krümmung hat die Funktion bei `<v> = <a>`?
-109. Bestimmen Sie die Krümmung der Funktion bei `<v> = <a>`.
-110. Ermitteln Sie die Krümmung der Funktion bei `<v> = <a>`.
-111. Berechnen Sie die Krümmung der Funktion bei `<v> = <a>`.
+Für `<y> = 0` kommen die vier bisherigen Sonderformulierungen mit `Wendestellen` hinzu.
 
-## `<F>''(<v>) -> <v>` und Wendestellen
+Anzahl: 3 Größen x 4 Befehlsformen + 4 Sonderformulierungen = **16**.
 
-### Vorgegebener Wert der zweiten Ableitung
+## 7. Differenzenquotient: `<a>, <b> -> (<F>(<b>) - <F>(<a>)) / (<b> - <a>)`
 
-112. Für welche Werte von `<v>` hat die zweite Ableitung den Wert `<y>`?
-113. Bestimmen Sie alle Werte von `<v>`, für die die zweite Ableitung den Wert `<y>` hat.
-114. Ermitteln Sie alle Werte von `<v>`, für die die zweite Ableitung den Wert `<y>` hat.
-115. Berechnen Sie alle Werte von `<v>`, für die die zweite Ableitung den Wert `<y>` hat.
+Dabei gilt immer `<a> < <b>`. Beide Stellen sind verschieden und werden in jeder
+Frage ausdrücklich angegeben.
 
-### Vorgegebene Krümmung
+Schema: `<B> <Differenzengröße> <Z>`
 
-116. Für welche Werte von `<v>` hat die Krümmung den Wert `<y>`?
-117. Bestimmen Sie alle Werte von `<v>`, für die die Krümmung den Wert `<y>` hat.
-118. Ermitteln Sie alle Werte von `<v>`, für die die Krümmung den Wert `<y>` hat.
-119. Berechnen Sie alle Werte von `<v>`, für die die Krümmung den Wert `<y>` hat.
+`<Z>` wird gleichverteilt aus diesen Formulierungen gezogen:
 
-### Wendestellen
+- `zwischen den Stellen <a> und <b>`
+- `zwischen <v> = <a> und <v> = <b>`
+- `im Intervall [<a>; <b>]`
 
-120. Was sind die Wendestellen der Funktion?
-121. Bestimmen Sie die Wendestellen der Funktion `<F>`.
-122. Ermitteln Sie die Wendestellen der Funktion `<F>`.
-123. Berechnen Sie die Wendestellen der Funktion `<F>`.
+| Differenzengröße | Frageform | Objekt der Befehlsform |
+| --- | --- | --- |
+| Differenzenquotient | `Welchen Differenzenquotienten hat die Funktion` | `den Differenzenquotienten der Funktion` |
+| mittlere Änderungsrate | `Welche mittlere Änderungsrate hat die Funktion` | `die mittlere Änderungsrate der Funktion` |
+| mittlere Änderung | `Welche mittlere Änderung hat die Funktion` | `die mittlere Änderung der Funktion` |
+| Sekantensteigung | `Welche Sekantensteigung hat die Funktion` | `die Sekantensteigung der Funktion` |
+
+Anzahl: 4 Größen x 3 Zweipunktangaben x 4 Befehlsformen = **48**.
+
+## 8. Absolute Änderung: `<a>, <b> -> <F>(<b>) - <F>(<a>)`
+
+Dabei gilt immer `<a> < <b>`. Die Richtung der Änderung wird durch die
+Von-bis-Formulierung eindeutig festgelegt.
+
+Schema: `<B> absolute Änderung <Z>`
+
+`<Z>` wird gleichverteilt aus diesen Formulierungen gezogen:
+
+- `von der Stelle <a> bis zur Stelle <b>`
+- `von <v> = <a> bis <v> = <b>`
+- `im Intervall [<a>; <b>]`
+
+Frageform: `Wie groß ist die absolute Änderung der Funktion <Z>?`
+
+Befehlsform: `<B> die absolute Änderung der Funktion <Z>.`
+
+Anzahl: 3 Zweipunktangaben x 4 Befehlsformen = **12**.
+
+## 9. Relative Änderung: `<a>, <b> -> (<F>(<b>) - <F>(<a>)) / <F>(<a>)`
+
+Es gelten dieselben drei Von-bis-Formulierungen wie bei der absoluten Änderung.
+Stellen mit `<F>(<a>) = 0` werden ausgeschlossen. Das Ergebnis wird als Dezimalzahl
+und nicht automatisch als Prozentwert interpretiert.
+
+Frageform: `Wie groß ist die relative Änderung der Funktion <Z>?`
+
+Befehlsform: `<B> die relative Änderung der Funktion <Z>.`
+
+Anzahl: 3 Zweipunktangaben x 4 Befehlsformen = **12**.
+
+## Umfang und Eindeutigkeit
+
+Das aktive Schema erzeugt insgesamt **266 Formulierungen**. Innerhalb einer Funktion
+darf jeder angezeigte Rechenweg nur einmal vorkommen. Dadurch können mathematisch
+gleichwertige Formulierungen nicht gemeinsam in einem Fragensatz erscheinen.

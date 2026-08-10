@@ -7,15 +7,74 @@ import {
   parseAnswerNumber,
   uniqueSorted
 } from "./answers";
-import { generateExercise, type FunctionQuestion } from "./exercise";
+import {
+  DEFAULT_EXERCISE_SETTINGS,
+  generateExercise,
+  regenerateRemainingQuestions,
+  type ExerciseSettings,
+  type FunctionQuestion
+} from "./exercise";
 import { formatPolynomialLatex, formatPolynomialText } from "./polynomial";
+import { formatCalculationPathLatex } from "./resultFormatting";
 
 const formula = document.querySelector<HTMLElement>("#formula");
 const questionFlow = document.querySelector<HTMLElement>("#question-flow");
 const progress = document.querySelector<HTMLElement>("#progress");
 const answerStatus = document.querySelector<HTMLElement>("#answer-status");
+const newFunction = document.querySelector<HTMLButtonElement>("#new-function");
+const settingsButton = document.querySelector<HTMLButtonElement>("#settings-button");
+const settingsDialog = document.querySelector<HTMLDialogElement>("#settings-dialog");
+const settingsClose = document.querySelector<HTMLButtonElement>("#settings-close");
+const terminologyInputs = document.querySelectorAll<HTMLInputElement>("input[name='terminology-level']");
+const levelControl = document.querySelector<HTMLElement>("#level-control");
+const showCalculationPaths = document.querySelector<HTMLInputElement>("#show-calculation-paths");
+const includeChangeQuestions = document.querySelector<HTMLInputElement>("#include-change-questions");
+const SETTINGS_STORAGE_KEY = "funktionswerttrainer-settings";
 let formulaFitFrame = 0;
-let exercise = generateExercise();
+
+type AppSettings = ExerciseSettings & {
+  showCalculationPaths: boolean;
+};
+
+const DEFAULT_APP_SETTINGS: AppSettings = {
+  ...DEFAULT_EXERCISE_SETTINGS,
+  showCalculationPaths: true
+};
+
+function loadSettings(): AppSettings {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? "null") as Partial<AppSettings> | null;
+    const terminologyLevel = stored?.terminologyLevel;
+    return {
+      terminologyLevel: terminologyLevel === 1 || terminologyLevel === 2 || terminologyLevel === 3
+        ? terminologyLevel
+        : DEFAULT_APP_SETTINGS.terminologyLevel,
+      includeChangeQuestions: typeof stored?.includeChangeQuestions === "boolean"
+        ? stored.includeChangeQuestions
+        : DEFAULT_APP_SETTINGS.includeChangeQuestions,
+      showCalculationPaths: typeof stored?.showCalculationPaths === "boolean"
+        ? stored.showCalculationPaths
+        : DEFAULT_APP_SETTINGS.showCalculationPaths
+    };
+  } catch {
+    return { ...DEFAULT_APP_SETTINGS };
+  }
+}
+
+function saveSettings(): void {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // The app remains usable when browser storage is unavailable.
+  }
+}
+
+let settings = loadSettings();
+let exercise = generateExercise(Math.random, undefined, settings);
+
+function updateLevelControl(): void {
+  if (levelControl) levelControl.dataset.level = String(settings.terminologyLevel);
+}
 
 type SubmittedAnswer = {
   displayValue: string;
@@ -23,6 +82,15 @@ type SubmittedAnswer = {
 };
 
 const submittedAnswers: SubmittedAnswer[] = [];
+
+function startNewExercise(shouldFocus = true): void {
+  const previousPolynomial = exercise.polynomial;
+  submittedAnswers.splice(0);
+  exercise = generateExercise(Math.random, previousPolynomial, settings);
+  if (answerStatus) answerStatus.textContent = "";
+  renderFormula();
+  renderQuestions(shouldFocus);
+}
 
 function renderFormula(): void {
   if (!formula) return;
@@ -87,17 +155,28 @@ function renderCompletedQuestion(
   const detail = createElement(
     "p",
     "result__detail",
-    submittedAnswer.correct
-      ? `Deine Antwort: ${submittedAnswer.displayValue}`
-      : `Deine Antwort: ${submittedAnswer.displayValue} · Richtig: ${formatAnswerSet(question.answers)}`
+    `Deine Antwort: ${submittedAnswer.displayValue} · Richtig: ${formatAnswerSet(question.answers)}`
   );
+  const calculation = createElement(
+    "p",
+    "result__calculation"
+  );
+  calculation.append(createElement("span", "result__calculation-label", "Rechenweg: "));
+  const calculationMath = createElement("span", "result__calculation-math");
+  katex.render(
+    formatCalculationPathLatex(question, exercise.functionName, exercise.argumentName),
+    calculationMath,
+    { throwOnError: false, output: "htmlAndMathml" }
+  );
+  calculation.append(calculationMath);
   content.append(prompt, detail);
+  if (settings.showCalculationPaths) content.append(calculation);
 
   const accessibleStatus = createElement(
     "span",
     "visually-hidden",
     submittedAnswer.correct
-      ? "Richtig beantwortet."
+      ? `Richtig beantwortet. Der richtige Wert ist ${formatAnswerSet(question.answers)}.`
       : `Falsch beantwortet. Richtig ist: ${formatAnswerSet(question.answers)}.`
   );
   item.append(status, content, accessibleStatus);
@@ -226,15 +305,9 @@ function renderCompletion(): HTMLElement {
     "completion__summary",
     `${correctAnswers} von ${exercise.questions.length} Antworten richtig.`
   );
-  const restart = createElement("button", "button--secondary", "Noch einmal");
+  const restart = createElement("button", "button--secondary", "Nächste Funktion");
   restart.type = "button";
-  restart.addEventListener("click", () => {
-    const previousPolynomial = exercise.polynomial;
-    submittedAnswers.splice(0);
-    exercise = generateExercise(Math.random, previousPolynomial);
-    renderFormula();
-    renderQuestions(true);
-  });
+  restart.addEventListener("click", () => startNewExercise());
   completion.append(eyebrow, heading, summary, restart);
   return completion;
 }
@@ -276,5 +349,37 @@ function renderQuestions(shouldFocus = false): void {
 
 renderFormula();
 renderQuestions();
+updateLevelControl();
+newFunction?.addEventListener("click", () => startNewExercise());
+terminologyInputs.forEach((input) => {
+  input.checked = Number(input.value) === settings.terminologyLevel;
+  input.addEventListener("change", () => {
+    if (!input.checked) return;
+    settings = { ...settings, terminologyLevel: Number(input.value) as 1 | 2 | 3 };
+    updateLevelControl();
+    saveSettings();
+    exercise = regenerateRemainingQuestions(exercise, submittedAnswers.length, settings);
+    renderQuestions();
+  });
+});
+if (showCalculationPaths) {
+  showCalculationPaths.checked = settings.showCalculationPaths;
+  showCalculationPaths.addEventListener("change", () => {
+    settings = { ...settings, showCalculationPaths: showCalculationPaths.checked };
+    saveSettings();
+    renderQuestions();
+  });
+}
+if (includeChangeQuestions) {
+  includeChangeQuestions.checked = settings.includeChangeQuestions;
+  includeChangeQuestions.addEventListener("change", () => {
+    settings = { ...settings, includeChangeQuestions: includeChangeQuestions.checked };
+    saveSettings();
+    exercise = regenerateRemainingQuestions(exercise, submittedAnswers.length, settings);
+    renderQuestions();
+  });
+}
+settingsButton?.addEventListener("click", () => settingsDialog?.showModal());
+settingsClose?.addEventListener("click", () => settingsDialog?.close());
 window.addEventListener("resize", fitFormulaToPanel);
 void document.fonts.ready.then(fitFormulaToPanel);

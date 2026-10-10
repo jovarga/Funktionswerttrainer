@@ -11,6 +11,9 @@
   </head>
   <body>
     <div id="app">
+      <main class="app-main">
+        <div class="topic-pages">
+          <div class="topic-page" id="functions-workspace" role="tabpanel" aria-labelledby="functions-tab">
       <header class="app-header">
         <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
           <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
@@ -25,7 +28,7 @@
         </div>
       </header>
 
-      <main class="exercise">
+      <div class="exercise">
         <section class="function-panel" aria-labelledby="function-label">
           <div class="function-panel__content">
             <p class="eyebrow" id="function-label">Gegeben ist</p>
@@ -41,7 +44,8 @@
           </div>
         </section>
 
-        <section class="answer-panel" aria-labelledby="question-heading">
+        <section class="answer-panel" aria-label="Übungsbereich">
+          <div class="exercise-workspace">
           <div class="queue-header">
             <p class="eyebrow">Deine Aufgaben</p>
             <p class="progress" id="progress">1 von 8</p>
@@ -81,12 +85,154 @@
             <span class="new-function__icon" aria-hidden="true">↻</span>
             <span>Funktion überspringen</span>
           </button>
+          </div>
+
         </section>
+      </div>
+          </div>
+
+          <div class="topic-page" id="economics-workspace" role="tabpanel" aria-labelledby="economics-tab" tabindex="0" hidden>
+            <header class="app-header">
+              <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
+                <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
+                <span>Funktionswerttrainer</span>
+              </a>
+              <span class="topic">Kosten- und Preistheorie</span>
+            </header>
+            <div class="exercise">
+              <section class="function-panel" aria-label="Angaben zur Kosten- und Preistheorie">
+                <div class="function-panel__content">
+                  <p class="eyebrow" id="economics-function-label">Gegeben sind</p>
+                  <div class="economics-functions" role="group" aria-labelledby="economics-function-label">
+                    <div class="formula" id="cost-formula"></div>
+                    <div class="formula" id="price-formula"></div>
+                    <p class="formula economics-domain" id="economics-domain"></p>
+                  </div>
+                </div>
+              </section>
+              <section class="answer-panel" aria-label="Übungen zur Kosten- und Preistheorie">
+                <div class="exercise-workspace">
+                  <div class="queue-header">
+                    <p class="eyebrow">Deine Aufgaben</p>
+                    <p class="progress" id="economics-progress">1 von 11</p>
+                  </div>
+                  <div class="question-flow" id="economics-question-flow"></div>
+                  <p class="visually-hidden" id="economics-answer-status" role="status" aria-live="polite"></p>
+                </div>
+                <button class="new-function" id="new-economics-functions" type="button">
+                  <span class="new-function__icon" aria-hidden="true">↻</span>
+                  <span>Funktion überspringen</span>
+                </button>
+              </section>
+            </div>
+          </div>
+
+          <div class="topic-page" id="motion-workspace" role="tabpanel" aria-labelledby="motion-tab" tabindex="0" hidden>
+            <header class="app-header">
+              <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
+                <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
+                <span>Funktionswerttrainer</span>
+              </a>
+              <span class="topic">Bewegungsaufgaben</span>
+            </header>
+            <div class="exercise">
+              <section class="function-panel" aria-label="Angaben zu Bewegungsaufgaben"></section>
+              <section class="answer-panel" aria-label="Übungen zu Bewegungsaufgaben"></section>
+            </div>
+          </div>
+
+          <div class="topic-page" id="mixed-workspace" role="tabpanel" aria-labelledby="mixed-tab" tabindex="0" hidden>
+            <header class="app-header">
+              <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
+                <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
+                <span>Funktionswerttrainer</span>
+              </a>
+              <span class="topic">Gemischte Kontexte</span>
+            </header>
+            <div class="exercise">
+              <section class="function-panel" aria-label="Angaben zu gemischten Kontexten"></section>
+              <section class="answer-panel" aria-label="Übungen zu gemischten Kontexten"></section>
+            </div>
+          </div>
+
+          <div class="topic-page" id="advanced-workspace" role="tabpanel" aria-labelledby="advanced-tab" tabindex="0" hidden>
+            <header class="app-header">
+              <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
+                <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
+                <span>Funktionswerttrainer</span>
+              </a>
+              <span class="topic">Erweiterte Aufgaben</span>
+            </header>
+            <div class="exercise">
+              <section class="function-panel" aria-label="Angaben zur Längenänderung">
+                <div class="function-panel__content">
+                  <p class="eyebrow">Längenänderung einer Stange</p>
+                  <p class="extended-statement">Die Länge einer Stange in Abhängigkeit von der Temperatur ist durch <span id="thermal-formula"></span> gegeben.</p>
+                </div>
+              </section>
+              <section class="answer-panel" aria-label="Erweiterte Aufgaben">
+                <div class="exercise-workspace">
+                  <div class="queue-header">
+                    <p class="eyebrow">Deine Aufgaben</p>
+                    <p class="progress" id="advanced-progress">1 von 2</p>
+                  </div>
+                  <div class="question-flow" id="advanced-question-flow"></div>
+                  <p class="visually-hidden" id="advanced-answer-status" role="status" aria-live="polite"></p>
+                </div>
+                <button class="new-function" id="new-advanced-exercise" type="button">
+                  <span class="new-function__icon" aria-hidden="true">↻</span>
+                  <span>Aufgabe überspringen</span>
+                </button>
+              </section>
+            </div>
+          </div>
+
+          <div class="topic-page" id="exam-workspace" role="tabpanel" aria-labelledby="exam-tab" tabindex="0" hidden>
+            <header class="app-header">
+              <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
+                <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
+                <span>Funktionswerttrainer</span>
+              </a>
+              <span class="topic">Prüfungssimulation</span>
+            </header>
+            <div class="exercise">
+              <section class="function-panel" aria-label="Angaben zur Prüfungssimulation"></section>
+              <section class="answer-panel" aria-label="Übungen zur Prüfungssimulation"></section>
+            </div>
+          </div>
+        </div>
+
+        <div class="exercise-navigation">
+          <div class="exercise-tabs" role="tablist" aria-label="Übungsthema" aria-orientation="vertical">
+            <button class="exercise-tab" id="functions-tab" type="button" role="tab" aria-label="Funktionen und Ableitungen" aria-selected="true" aria-controls="functions-workspace" tabindex="0">
+              <span class="exercise-tab__icon" data-exercise-icon="functions" aria-hidden="true"></span>
+              <span class="exercise-tab__label">Funktionen und Ableitungen</span>
+            </button>
+            <button class="exercise-tab" id="economics-tab" type="button" role="tab" aria-label="Kosten- und Preistheorie" aria-selected="false" aria-controls="economics-workspace" tabindex="-1">
+              <span class="exercise-tab__icon" data-exercise-icon="economics" aria-hidden="true"></span>
+              <span class="exercise-tab__label">Kosten- und Preistheorie</span>
+            </button>
+            <button class="exercise-tab" id="motion-tab" type="button" role="tab" aria-label="Bewegungsaufgaben" aria-selected="false" aria-controls="motion-workspace" tabindex="-1">
+              <span class="exercise-tab__icon" data-exercise-icon="motion" aria-hidden="true"></span>
+              <span class="exercise-tab__label">Bewegungsaufgaben</span>
+            </button>
+            <button class="exercise-tab" id="mixed-tab" type="button" role="tab" aria-label="Gemischte Kontexte" aria-selected="false" aria-controls="mixed-workspace" tabindex="-1">
+              <span class="exercise-tab__icon" data-exercise-icon="mixed" aria-hidden="true"></span>
+              <span class="exercise-tab__label">Gemischte Kontexte</span>
+            </button>
+            <button class="exercise-tab" id="advanced-tab" type="button" role="tab" aria-label="Erweiterte Aufgaben" aria-selected="false" aria-controls="advanced-workspace" tabindex="-1">
+              <span class="exercise-tab__icon" data-exercise-icon="advanced" aria-hidden="true"></span>
+              <span class="exercise-tab__label">Erweiterte Aufgaben</span>
+            </button>
+            <button class="exercise-tab" id="exam-tab" type="button" role="tab" aria-label="Prüfungssimulation" aria-selected="false" aria-controls="exam-workspace" tabindex="-1">
+              <span class="exercise-tab__icon" data-exercise-icon="exam" aria-hidden="true"></span>
+              <span class="exercise-tab__label">Prüfungssimulation</span>
+            </button>
+          </div>
+        </div>
       </main>
 
       <footer class="app-footer">
-        <span>Aufgabe 01</span>
-        <span>Funktionswerte</span>
       </footer>
 
       <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title">
@@ -103,6 +249,15 @@
             <label><input type="radio" name="terminology-level" value="3" checked /><span>Level 3</span></label>
           </div>
         </fieldset>
+
+        <label class="settings-select" for="answer-input-mode">
+          <span>Antwortformat</span>
+          <select id="answer-input-mode">
+            <option value="text">Nur Eingabefelder</option>
+            <option value="multiple-choice">Multiple Choice</option>
+            <option value="mixed">Gemischt (50/50)</option>
+          </select>
+        </label>
 
         <label class="settings-check">
           <input id="show-calculation-paths" type="checkbox" checked />

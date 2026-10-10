@@ -1,12 +1,15 @@
 import katex from "katex";
+import {
+  ChartSpline,
+  TrendingUp,
+  Gauge,
+  Shuffle,
+  ClipboardCheck,
+  Layers,
+  createElement as createLucideElement
+} from "lucide";
 import "katex/dist/katex.min.css";
 import "./styles.css";
-import {
-  answerSetsMatch,
-  formatAnswerSet,
-  parseAnswerNumber,
-  uniqueSorted
-} from "./answers";
 import {
   DEFAULT_EXERCISE_SETTINGS,
   generateExercise,
@@ -16,12 +19,24 @@ import {
 } from "./exercise";
 import { formatPolynomialLatex, formatPolynomialText } from "./polynomial";
 import { formatCalculationPathLatex } from "./resultFormatting";
+import { generateEconomicsFunctions } from "./economics";
+import { generateEconomicsQuestions } from "./economicsExercise";
+import { createQuestionUi, type SubmittedAnswer } from "./questionUi";
+import { generateThermalExpansionExercise } from "./advancedExercises";
+import { formatNumber } from "./answers";
+import {
+  createAnswerPresentations,
+  type AnswerInputMode,
+  type AnswerPresentation
+} from "./multipleChoice";
 
 const formula = document.querySelector<HTMLElement>("#formula");
 const questionFlow = document.querySelector<HTMLElement>("#question-flow");
 const progress = document.querySelector<HTMLElement>("#progress");
 const answerStatus = document.querySelector<HTMLElement>("#answer-status");
 const newFunction = document.querySelector<HTMLButtonElement>("#new-function");
+const newEconomicsFunctions = document.querySelector<HTMLButtonElement>("#new-economics-functions");
+const newAdvancedExercise = document.querySelector<HTMLButtonElement>("#new-advanced-exercise");
 const settingsButton = document.querySelector<HTMLButtonElement>("#settings-button");
 const settingsDialog = document.querySelector<HTMLDialogElement>("#settings-dialog");
 const settingsClose = document.querySelector<HTMLButtonElement>("#settings-close");
@@ -29,16 +44,32 @@ const terminologyInputs = document.querySelectorAll<HTMLInputElement>("input[nam
 const levelControl = document.querySelector<HTMLElement>("#level-control");
 const showCalculationPaths = document.querySelector<HTMLInputElement>("#show-calculation-paths");
 const includeChangeQuestions = document.querySelector<HTMLInputElement>("#include-change-questions");
+const answerInputMode = document.querySelector<HTMLSelectElement>("#answer-input-mode");
 const SETTINGS_STORAGE_KEY = "funktionswerttrainer-settings";
+const exerciseTabs = document.querySelectorAll<HTMLButtonElement>(".exercise-tab");
 let formulaFitFrame = 0;
+
+function selectExerciseTab(selectedTab: HTMLButtonElement): void {
+  exerciseTabs.forEach((tab) => {
+    const selected = tab === selectedTab;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    const panelId = tab.getAttribute("aria-controls");
+    const panel = panelId ? document.getElementById(panelId) : null;
+    if (panel) panel.hidden = !selected;
+  });
+  fitFormulaToPanel();
+}
 
 type AppSettings = ExerciseSettings & {
   showCalculationPaths: boolean;
+  answerInputMode: AnswerInputMode;
 };
 
 const DEFAULT_APP_SETTINGS: AppSettings = {
   ...DEFAULT_EXERCISE_SETTINGS,
-  showCalculationPaths: true
+  showCalculationPaths: true,
+  answerInputMode: "text"
 };
 
 function loadSettings(): AppSettings {
@@ -54,7 +85,12 @@ function loadSettings(): AppSettings {
         : DEFAULT_APP_SETTINGS.includeChangeQuestions,
       showCalculationPaths: typeof stored?.showCalculationPaths === "boolean"
         ? stored.showCalculationPaths
-        : DEFAULT_APP_SETTINGS.showCalculationPaths
+        : DEFAULT_APP_SETTINGS.showCalculationPaths,
+      answerInputMode: (stored as { answerInputMode?: string } | null)?.answerInputMode === "statements"
+        ? "multiple-choice"
+        : stored?.answerInputMode === "multiple-choice" || stored?.answerInputMode === "mixed"
+        ? stored.answerInputMode
+        : "text"
     };
   } catch {
     return { ...DEFAULT_APP_SETTINGS };
@@ -71,17 +107,47 @@ function saveSettings(): void {
 
 let settings = loadSettings();
 let exercise = generateExercise(Math.random, undefined, settings);
+let economicsFunctions = generateEconomicsFunctions();
+let economicsQuestions = generateEconomicsQuestions(economicsFunctions);
+let advancedExercise = generateThermalExpansionExercise();
 
 function updateLevelControl(): void {
   if (levelControl) levelControl.dataset.level = String(settings.terminologyLevel);
 }
 
-type SubmittedAnswer = {
-  displayValue: string;
-  correct: boolean;
-};
-
 const submittedAnswers: SubmittedAnswer[] = [];
+const economicsSubmittedAnswers: SubmittedAnswer[] = [];
+const advancedSubmittedAnswers: SubmittedAnswer[] = [];
+let functionPresentations = new WeakMap<FunctionQuestion, AnswerPresentation>();
+
+function prepareFunctionPresentations(): void {
+  const remaining = exercise.questions.slice(submittedAnswers.length);
+  const presentations = createAnswerPresentations(remaining, settings.answerInputMode, Math.random, { ...exercise, ...settings });
+  remaining.forEach((question, index) => functionPresentations.set(question, presentations[index]));
+}
+
+function renderAdvancedStatement(): void {
+  const element = document.getElementById("thermal-formula");
+  if (element) katex.render(advancedExercise.formulaLatex, element, {
+    throwOnError: false,
+    output: "htmlAndMathml"
+  });
+}
+
+function startNewAdvancedExercise(): void {
+  advancedExercise = generateThermalExpansionExercise(Math.random, advancedExercise);
+  advancedSubmittedAnswers.splice(0);
+  renderAdvancedStatement();
+  advancedQuestionUi.render(true);
+}
+
+function startNewEconomicsExercise(): void {
+  economicsFunctions = generateEconomicsFunctions(Math.random, economicsFunctions);
+  economicsQuestions = generateEconomicsQuestions(economicsFunctions);
+  economicsSubmittedAnswers.splice(0);
+  renderEconomicsFormulas();
+  economicsQuestionUi.render(true);
+}
 
 function startNewExercise(shouldFocus = true): void {
   const previousPolynomial = exercise.polynomial;
@@ -109,248 +175,146 @@ function renderFormula(): void {
   fitFormulaToPanel();
 }
 
+function renderEconomicsFormulas(): void {
+  const formulas = [
+    { id: "cost-formula", symbol: "K", coefficients: economicsFunctions.costCoefficients },
+    { id: "price-formula", symbol: "p", coefficients: economicsFunctions.priceCoefficients }
+  ];
+  formulas.forEach(({ id, symbol, coefficients }) => {
+    const element = document.getElementById(id);
+    if (!element) return;
+    katex.render(`${symbol}(x) = ${formatPolynomialLatex(coefficients)}`, element, {
+      throwOnError: false,
+      output: "htmlAndMathml"
+    });
+    element.setAttribute("aria-label", `${symbol} von x ist gleich ${formatPolynomialText(coefficients)}`);
+  });
+  const domain = document.getElementById("economics-domain");
+  if (domain) katex.render(`\\text{mit }x\\in[0,${formatNumber(economicsFunctions.domainUpperBound)}]`, domain, {
+    throwOnError: false,
+    output: "htmlAndMathml"
+  });
+  fitFormulaToPanel();
+}
+
 function fitFormulaToPanel(): void {
-  if (!formula) return;
-
   cancelAnimationFrame(formulaFitFrame);
-  formula.style.removeProperty("font-size");
+  const formulas = document.querySelectorAll<HTMLElement>(".formula");
+  formulas.forEach((element) => {
+    element.style.removeProperty("font-size");
+    element.style.removeProperty("white-space");
+  });
   formulaFitFrame = requestAnimationFrame(() => {
-    const renderedFormula = formula.querySelector<HTMLElement>(".katex");
-    if (!renderedFormula) return;
+    formulas.forEach((element) => {
+      const renderedFormula = element.querySelector<HTMLElement>(".katex");
+      if (!renderedFormula || element.clientWidth === 0) return;
 
-    const renderedWidth = renderedFormula.getBoundingClientRect().width;
-    if (renderedWidth <= formula.clientWidth) return;
+      const renderedWidth = renderedFormula.getBoundingClientRect().width;
+      if (renderedWidth <= element.clientWidth) return;
 
-    const baseSize = Number.parseFloat(getComputedStyle(formula).fontSize);
-    const fittedSize = baseSize * (formula.clientWidth / renderedWidth) * 0.97;
-    formula.style.fontSize = `${Math.max(14, fittedSize)}px`;
+      const baseSize = Number.parseFloat(getComputedStyle(element).fontSize);
+      const fittedSize = baseSize * (element.clientWidth / renderedWidth) * 0.97;
+      element.style.fontSize = `${Math.max(14, fittedSize)}px`;
+      if (fittedSize < 14) element.style.whiteSpace = "normal";
+    });
+    document.querySelectorAll<HTMLElement>(".economics-functions").forEach((group) => {
+      const pairedFormulas = [...group.querySelectorAll<HTMLElement>(".formula")];
+      if (group.clientWidth === 0 || !pairedFormulas.length) return;
+      const sharedSize = Math.min(...pairedFormulas.map((element) => (
+        Number.parseFloat(getComputedStyle(element).fontSize)
+      )));
+      pairedFormulas.forEach((element) => {
+        element.style.fontSize = `${sharedSize}px`;
+      });
+    });
   });
 }
 
-function createElement<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className?: string,
-  text?: string
-): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
+const functionQuestionUi = createQuestionUi({
+  flow: questionFlow!,
+  progress: progress!,
+  status: answerStatus!,
+  headingId: "question-heading",
+  answerIdPrefix: "answer",
+  submittedAnswers,
+  getQuestions: () => exercise.questions,
+  calculationPath: (question) => formatCalculationPathLatex(question, exercise.functionName, exercise.argumentName),
+  showCalculationPaths: () => settings.showCalculationPaths,
+  onRestart: () => startNewExercise(),
+  answerPresentation: (question) => functionPresentations.get(question) ?? { kind: "text" }
+});
 
-function renderCompletedQuestion(
-  question: FunctionQuestion,
-  submittedAnswer: SubmittedAnswer,
-  index: number
-): HTMLLIElement {
-  const item = createElement(
-    "li",
-    `result ${submittedAnswer.correct ? "result--correct" : "result--wrong"}`
-  );
-  const status = createElement("span", "result__status", submittedAnswer.correct ? "✓" : "×");
-  status.setAttribute("aria-hidden", "true");
+const economicsQuestionUi = createQuestionUi({
+  flow: document.querySelector<HTMLElement>("#economics-question-flow")!,
+  progress: document.querySelector<HTMLElement>("#economics-progress")!,
+  status: document.querySelector<HTMLElement>("#economics-answer-status")!,
+  headingId: "economics-question-heading",
+  answerIdPrefix: "economics-answer",
+  submittedAnswers: economicsSubmittedAnswers,
+  getQuestions: () => economicsQuestions,
+  calculationPath: (question) => question.calculationLatex,
+  showCalculationPaths: () => true,
+  onRestart: startNewEconomicsExercise
+});
 
-  const content = createElement("div", "result__content");
-  const prompt = createElement("p", "result__question", `${index + 1}. ${question.prompt}`);
-  const detail = createElement(
-    "p",
-    "result__detail",
-    `Deine Antwort: ${submittedAnswer.displayValue} · Richtig: ${formatAnswerSet(question.answers)}`
-  );
-  const calculation = createElement(
-    "p",
-    "result__calculation"
-  );
-  calculation.append(createElement("span", "result__calculation-label", "Rechenweg: "));
-  const calculationMath = createElement("span", "result__calculation-math");
-  katex.render(
-    formatCalculationPathLatex(question, exercise.functionName, exercise.argumentName),
-    calculationMath,
-    { throwOnError: false, output: "htmlAndMathml" }
-  );
-  calculation.append(calculationMath);
-  content.append(prompt, detail);
-  if (settings.showCalculationPaths) content.append(calculation);
-
-  const accessibleStatus = createElement(
-    "span",
-    "visually-hidden",
-    submittedAnswer.correct
-      ? `Richtig beantwortet. Der richtige Wert ist ${formatAnswerSet(question.answers)}.`
-      : `Falsch beantwortet. Richtig ist: ${formatAnswerSet(question.answers)}.`
-  );
-  item.append(status, content, accessibleStatus);
-  return item;
-}
-
-function renderCurrentQuestion(question: FunctionQuestion, index: number): HTMLElement {
-  const article = createElement("article", "current-question");
-  const number = createElement("p", "question-number", `Frage ${index + 1}`);
-  const heading = createElement("h1", undefined, question.prompt);
-  heading.id = "question-heading";
-
-  const form = createElement("form", "answer-form");
-  form.noValidate = true;
-  const label = createElement("label", undefined, "Deine Antwort");
-  label.htmlFor = "answer-0";
-  const inputsContainer = createElement("div", "answer-inputs");
-  const inputRows: Array<{ row: HTMLDivElement; input: HTMLInputElement; remove: HTMLButtonElement }> = [];
-
-  const tools = createElement("div", "answer-tools");
-  const addButton = createElement("button", "icon-button add-answer", "+");
-  addButton.type = "button";
-  addButton.title = "Weiteres Eingabefeld hinzufügen";
-  addButton.setAttribute("aria-label", addButton.title);
-
-  const noSolutionLabel = createElement("label", "no-solution");
-  const noSolution = createElement("input");
-  noSolution.type = "checkbox";
-  noSolution.name = "no-solution";
-  const noSolutionText = createElement("span", undefined, "Keine Lösung");
-  noSolutionLabel.append(noSolution, noSolutionText);
-  tools.append(addButton, noSolutionLabel);
-
-  function updateInputRows(): void {
-    const disabled = noSolution.checked;
-    inputsContainer.classList.toggle("answer-inputs--disabled", disabled);
-    addButton.disabled = disabled;
-    inputRows.forEach(({ input, remove }, rowIndex) => {
-      input.disabled = disabled;
-      input.required = !disabled;
-      input.setAttribute("aria-label", `Antwort ${rowIndex + 1}`);
-      remove.hidden = inputRows.length === 1;
-      remove.disabled = disabled;
-      remove.parentElement?.classList.toggle("answer-row--removable", inputRows.length > 1);
-    });
-  }
-
-  function addInput(): void {
-    const row = createElement("div", "answer-row");
-    const input = createElement("input");
-    input.id = `answer-${inputRows.length}`;
-    input.name = "answer";
-    input.type = "text";
-    input.inputMode = "decimal";
-    input.autocomplete = "off";
-    input.addEventListener("input", () => input.setCustomValidity(""));
-
-    const remove = createElement("button", "icon-button remove-answer", "×");
-    remove.type = "button";
-    remove.title = "Eingabefeld entfernen";
-    remove.setAttribute("aria-label", remove.title);
-    remove.addEventListener("click", () => {
-      const rowIndex = inputRows.findIndex((entry) => entry.row === row);
-      if (rowIndex === -1 || inputRows.length === 1) return;
-      inputRows.splice(rowIndex, 1);
-      row.remove();
-      updateInputRows();
-      inputRows[Math.min(rowIndex, inputRows.length - 1)].input.focus();
-    });
-
-    row.append(input, remove);
-    inputRows.push({ row, input, remove });
-    inputsContainer.append(row);
-    updateInputRows();
-    if (inputRows.length > 1) input.focus();
-  }
-
-  addButton.addEventListener("click", addInput);
-  noSolution.addEventListener("change", () => {
-    updateInputRows();
-    if (!noSolution.checked) inputRows[0].input.focus();
-  });
-  addInput();
-
-  const submitButton = createElement("button", "submit-answer", "Antwort prüfen");
-  submitButton.type = "submit";
-  form.append(label, inputsContainer, tools, submitButton);
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-
-    let submittedValues: number[] = [];
-    if (!noSolution.checked) {
-      for (const { input } of inputRows) {
-        const parsedValue = parseAnswerNumber(input.value);
-        if (parsedValue === null) {
-          input.setCustomValidity("Bitte gib eine Zahl mit Dezimalpunkt ein.");
-          input.reportValidity();
-          return;
-        }
-        input.setCustomValidity("");
-        submittedValues.push(parsedValue);
-      }
-      submittedValues = uniqueSorted(submittedValues);
-    }
-
-    const displayValue = noSolution.checked ? "Keine Lösung" : formatAnswerSet(submittedValues);
-    submittedAnswers.push({
-      displayValue,
-      correct: answerSetsMatch(question.answers, submittedValues)
-    });
-    renderQuestions(true);
-  });
-
-  article.append(number, heading, form);
-  return article;
-}
-
-function renderCompletion(): HTMLElement {
-  const correctAnswers = submittedAnswers.filter((answer) => answer.correct).length;
-  const completion = createElement("div", "completion");
-  const eyebrow = createElement("p", "question-number", "Abgeschlossen");
-  const heading = createElement("h1", undefined, "Geschafft.");
-  heading.id = "question-heading";
-  const summary = createElement(
-    "p",
-    "completion__summary",
-    `${correctAnswers} von ${exercise.questions.length} Antworten richtig.`
-  );
-  const restart = createElement("button", "button--secondary", "Nächste Funktion");
-  restart.type = "button";
-  restart.addEventListener("click", () => startNewExercise());
-  completion.append(eyebrow, heading, summary, restart);
-  return completion;
-}
+const advancedQuestionUi = createQuestionUi({
+  flow: document.querySelector<HTMLElement>("#advanced-question-flow")!,
+  progress: document.querySelector<HTMLElement>("#advanced-progress")!,
+  status: document.querySelector<HTMLElement>("#advanced-answer-status")!,
+  headingId: "advanced-question-heading",
+  answerIdPrefix: "advanced-answer",
+  submittedAnswers: advancedSubmittedAnswers,
+  getQuestions: () => advancedExercise.questions,
+  calculationPath: (question) => question.calculationLatex,
+  showCalculationPaths: () => true,
+  onRestart: startNewAdvancedExercise,
+  restartLabel: "Nächste Aufgabe"
+});
 
 function renderQuestions(shouldFocus = false): void {
-  if (!questionFlow || !progress) return;
-
-  questionFlow.replaceChildren();
-  const results = createElement("ol", "results");
-  submittedAnswers.forEach((answer, index) => {
-    results.append(renderCompletedQuestion(exercise.questions[index], answer, index));
-  });
-  if (submittedAnswers.length) questionFlow.append(results);
-
-  if (submittedAnswers.length < exercise.questions.length) {
-    questionFlow.append(
-      renderCurrentQuestion(exercise.questions[submittedAnswers.length], submittedAnswers.length)
-    );
-    progress.textContent = `${submittedAnswers.length + 1} von ${exercise.questions.length}`;
-    if (answerStatus && submittedAnswers.length) {
-      const latest = submittedAnswers.at(-1);
-      const previousQuestion = exercise.questions[submittedAnswers.length - 1];
-      answerStatus.textContent = latest?.correct
-        ? "Richtig. Die nächste Frage ist bereit."
-        : `Nicht richtig. Richtig ist: ${formatAnswerSet(previousQuestion.answers)}. Die nächste Frage ist bereit.`;
-    }
-  } else {
-    questionFlow.append(renderCompletion());
-    progress.textContent = `${exercise.questions.length} von ${exercise.questions.length}`;
-    if (answerStatus) answerStatus.textContent = "Alle Fragen sind beantwortet.";
+  if (exercise.questions.slice(submittedAnswers.length).some((question) => !functionPresentations.has(question))) {
+    prepareFunctionPresentations();
   }
-
-  if (shouldFocus) {
-    requestAnimationFrame(() => {
-      questionFlow.querySelector<HTMLElement>("#answer-0, .button--secondary")?.focus();
-    });
-  }
+  functionQuestionUi.render(shouldFocus);
 }
 
+renderEconomicsFormulas();
 renderFormula();
 renderQuestions();
+economicsQuestionUi.render();
+renderAdvancedStatement();
+advancedQuestionUi.render();
 updateLevelControl();
+const exerciseIcons = {
+  functions: ChartSpline,
+  economics: TrendingUp,
+  motion: Gauge,
+  mixed: Shuffle,
+  advanced: Layers,
+  exam: ClipboardCheck
+};
+document.querySelectorAll<HTMLElement>("[data-exercise-icon]").forEach((container) => {
+  const icon = exerciseIcons[container.dataset.exerciseIcon as keyof typeof exerciseIcons];
+  container.append(createLucideElement(icon, { "aria-hidden": "true", focusable: "false" }));
+});
 newFunction?.addEventListener("click", () => startNewExercise());
+newEconomicsFunctions?.addEventListener("click", startNewEconomicsExercise);
+newAdvancedExercise?.addEventListener("click", startNewAdvancedExercise);
+exerciseTabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => selectExerciseTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    let nextIndex: number;
+    if (event.key === "ArrowDown") nextIndex = (index + 1) % exerciseTabs.length;
+    else if (event.key === "ArrowUp") nextIndex = (index - 1 + exerciseTabs.length) % exerciseTabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = exerciseTabs.length - 1;
+    else return;
+    event.preventDefault();
+    const nextTab = exerciseTabs[nextIndex];
+    selectExerciseTab(nextTab);
+    nextTab.focus();
+  });
+});
 terminologyInputs.forEach((input) => {
   input.checked = Number(input.value) === settings.terminologyLevel;
   input.addEventListener("change", () => {
@@ -379,7 +343,28 @@ if (includeChangeQuestions) {
     renderQuestions();
   });
 }
+if (answerInputMode) {
+  answerInputMode.value = settings.answerInputMode;
+  answerInputMode.addEventListener("change", () => {
+    const value = answerInputMode.value;
+    if (value !== "text" && value !== "multiple-choice" && value !== "mixed") return;
+    settings = { ...settings, answerInputMode: value };
+    saveSettings();
+    functionPresentations = new WeakMap();
+    renderQuestions();
+  });
+}
 settingsButton?.addEventListener("click", () => settingsDialog?.showModal());
 settingsClose?.addEventListener("click", () => settingsDialog?.close());
+settingsDialog?.addEventListener("click", (event) => {
+  if (event.target !== settingsDialog) return;
+  const bounds = settingsDialog.getBoundingClientRect();
+  if (
+    event.clientX < bounds.left || event.clientX > bounds.right ||
+    event.clientY < bounds.top || event.clientY > bounds.bottom
+  ) {
+    settingsDialog.close();
+  }
+});
 window.addEventListener("resize", fitFormulaToPanel);
 void document.fonts.ready.then(fitFormulaToPanel);

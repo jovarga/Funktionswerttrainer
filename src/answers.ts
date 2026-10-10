@@ -24,11 +24,15 @@ export function uniqueSorted(values: readonly number[]): number[] {
     .filter((value, index, sortedValues) => index === 0 || Math.abs(value - sortedValues[index - 1]) > 1e-9);
 }
 
-export function answerSetsMatch(expected: readonly number[], submitted: readonly number[]): boolean {
+export function answerSetsMatch(
+  expected: readonly number[],
+  submitted: readonly number[],
+  tolerance = ANSWER_TOLERANCE
+): boolean {
   const expectedValues = uniqueSorted(expected);
   const submittedValues = uniqueSorted(submitted);
   return expectedValues.length === submittedValues.length
     && expectedValues.every(
-      (value, index) => Math.abs(value - submittedValues[index]) <= ANSWER_TOLERANCE
+      (value, index) => Math.abs(value - submittedValues[index]) <= tolerance
     );
 }

@@ -1,5 +1,33 @@
 # Aktives Schema für die Fragengenerierung
 
+## Antwortformate
+
+In den Einstellungen kann zwischen Eingabefeldern, Multiple Choice
+und einem gemischten Format gewählt werden. Multiple Choice kombiniert Zahlen- und
+Aussagen-Auswahl zu gleichen Teilen (bei acht Fragen jeweils vier).
+Bei der Zahlen-Auswahl gibt es sechs numerische
+Auswahlmöglichkeiten; keine, eine oder mehrere können richtig sein. Ohne Auswahl
+wird `Keine Lösung` angegeben. Alle Lösungen sind enthalten, falsche Auswahlwerte
+liegen außerhalb der Antworttoleranz von `0.2`.
+Die Auswahlmöglichkeiten sind in zwei Zeilen mit je drei Spalten angeordnet.
+Nach der Abgabe bleibt das Raster in derselben Reihenfolge sichtbar. Die Checkboxen
+zeigen die eigene Auswahl, grün markierte Felder mit Häkchen die richtigen Antworten
+und rot markierte Felder mit Kreuz die falsch gewählten Antworten.
+
+Die Aussagen-Auswahl enthält fünf Aussagen zu Monotonie, Krümmung, Höhe oder Änderungsraten pro Frage;
+der Katalog steht in [questions-statements.md](questions-statements.md).
+Momentane Änderungsrate und Differentialquotient sind ab Level 2 verfügbar.
+Mittlere Änderungsrate, Differenzenquotient, Sekantensteigung, absolute und relative Änderung sind ab Level 1
+bei aktivierter Option für die Zweipunkttypen verfügbar. Vergleiche zwischen
+Intervallgrößen und momentaner Änderungsrate erfordern zusätzlich Level 2.
+Vergleiche zwischen den Intervallgrößen sind schon ab Level 1 verfügbar.
+
+Gemischte Runden mit acht Fragen enthalten vier Texteingaben, zwei Zahlen-Auswahlen
+und zwei Aussagen-Auswahlen, zufällig angeordnet. Wird das Format während einer Runde geändert, werden nur die verbleibenden
+Antwortformate angepasst; bei einer ungeraden Anzahl unterscheiden sich die beiden
+Formatanzahlen um eins. Die Funktion bleibt erhalten; die Aussagen werden zur
+aktuellen Funktion erzeugt.
+
 Die Fragen werden aus den folgenden Bausteinen erzeugt. Grammatik und Satzstellung
 werden erst beim Zusammensetzen angewendet. Der frühere, vollständig ausgeschriebene
 Katalog mit 123 Fragen bleibt in [`questions-legacy.md`](questions-legacy.md) erhalten.

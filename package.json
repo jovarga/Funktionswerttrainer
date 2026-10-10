@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "flo-poly": "^8.1.4",
-    "katex": "^0.16.22"
+    "katex": "^0.16.22",
+    "lucide": "^1.55.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.4",

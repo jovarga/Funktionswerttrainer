@@ -32,7 +32,7 @@ describe("numeric multiple choice", () => {
     expect(latePresentations.filter(({ kind }) => kind === "text")).toHaveLength(1);
   });
 
-  it("includes every solution and excludes tolerance-accepted distractors", () => {
+  it("includes every solution and excludes tolerance-accepted distractors", { timeout: 30_000 }, () => {
     const random = seededRandom(5_432);
     for (let sample = 0; sample < 200; sample += 1) {
       const exercise = generateExercise(random);

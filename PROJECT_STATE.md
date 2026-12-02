@@ -34,11 +34,12 @@ npm run build
   Tauri development expects port 5173 unless its configuration is also changed.
 - `npm test` runs Vitest once. `npm run build` runs TypeScript checking, then
   builds the web app into ignored `dist/`.
-- Last verified on 2026-12-02: **72 tests in 12 files pass** and the production
-  PWA builds. Chromium checked all four shuffled graph rounds, caption sizes,
-  shared plot scale, selection and feedback at 1440×900, 390×700 and
-  320×568.
-  Native desktop packaging was not tested.
+- The 500-round exercise-generation test and the 200-round numeric
+  multiple-choice test each have a 30-second timeout for slower CI runners.
+- After the timeout change, **72 tests in 12 files pass** locally on
+  2026-12-02. The production PWA build and Chromium checks at 1440×900,
+  390×700 and 320×568 passed earlier that day. The macOS workflow has yet
+  to run with the new timeouts.
 - There is no checked-in browser E2E suite. `tests/questionUi.test.ts` checks
   coordinate-answer helpers, not full browser interaction.
 

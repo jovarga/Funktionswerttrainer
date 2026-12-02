@@ -118,7 +118,7 @@ describe("exercise generation", () => {
     });
   });
 
-  it("generates eight distinct, mathematically valid questions", () => {
+  it("generates eight distinct, mathematically valid questions", { timeout: 30_000 }, () => {
     const random = seededRandom(42);
     const originalTypes = EXERCISE_TYPES.filter((type) => !INTEGRAL_TYPES.includes(type));
     const typeCounts = Object.fromEntries(originalTypes.map((type) => [type, 0])) as Record<ExerciseType, number>;

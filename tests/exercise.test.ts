@@ -9,7 +9,7 @@ import {
   type SolutionCount
 } from "../src/exercise";
 import { derivativeOfOrder, evaluatePolynomial } from "../src/polynomial";
-import { EXERCISE_TYPES, QUESTION_TEMPLATES, type ExerciseType } from "../src/questionTemplates";
+import { EXERCISE_TYPES, INTEGRAL_TYPES, QUESTION_TEMPLATES, type ExerciseType } from "../src/questionTemplates";
 import { formatCalculationPath } from "../src/resultFormatting";
 
 function seededRandom(seed: number): () => number {
@@ -31,7 +31,7 @@ const ALL_QUESTION_SETTINGS = {
 };
 
 describe("question templates", () => {
-  it("contains every generated formulation in its nine groups", () => {
+  it("contains every generated formulation in its thirteen groups", () => {
     expect(QUESTION_TEMPLATES["function-direct"]).toHaveLength(36);
     expect(QUESTION_TEMPLATES["function-inverse"]).toHaveLength(19);
     expect(QUESTION_TEMPLATES["first-direct"]).toHaveLength(60);
@@ -41,6 +41,10 @@ describe("question templates", () => {
     expect(QUESTION_TEMPLATES["difference-direct"]).toHaveLength(48);
     expect(QUESTION_TEMPLATES["absolute-change-direct"]).toHaveLength(12);
     expect(QUESTION_TEMPLATES["relative-change-direct"]).toHaveLength(12);
+    expect(QUESTION_TEMPLATES["integral-direct"]).toHaveLength(2);
+    expect(QUESTION_TEMPLATES["integral-inverse"]).toHaveLength(4);
+    expect(QUESTION_TEMPLATES["area-direct"]).toHaveLength(2);
+    expect(QUESTION_TEMPLATES.antiderivative).toHaveLength(1);
 
     const context = {
       functionName: "f",
@@ -53,15 +57,15 @@ describe("question templates", () => {
       .flat()
       .map((question) => question.render(context));
 
-    expect(prompts).toHaveLength(266);
-    expect(new Set(prompts).size).toBe(266);
+    expect(prompts).toHaveLength(275);
+    expect(new Set(prompts).size).toBe(275);
     expect(prompts.filter((prompt) => prompt.includes("Krümmung"))).toHaveLength(16);
     expect(prompts.some((prompt) => prompt.includes("Lösungsmenge"))).toBe(false);
     expect(prompts.some((prompt) => /Maximum- und Minimumstellen/.test(prompt))).toBe(false);
     expect(prompts.some((prompt) => prompt.includes("Krümmungsverhalten"))).toBe(false);
     expect(prompts.some((prompt) => /f'{0,2}\(/.test(prompt))).toBe(false);
     expect(prompts.some((prompt) => prompt.includes("t-Achse"))).toBe(false);
-    expect(prompts.filter((prompt) => prompt.includes("x-Achse"))).toHaveLength(3);
+    expect(prompts.filter((prompt) => prompt.includes("x-Achse"))).toHaveLength(5);
     expect(Object.values(QUESTION_TEMPLATES).flat()
       .filter((question) => question.terminologyLevel === 3)).toHaveLength(18);
     expect(Object.values(QUESTION_TEMPLATES).flat()
@@ -75,7 +79,15 @@ describe("question templates", () => {
     expect(legacyPrompts).toHaveLength(123);
 
     const activeCatalogue = readFileSync(new URL("../questions.md", import.meta.url), "utf8");
-    expect(activeCatalogue).toContain("insgesamt **266 Formulierungen**");
+    expect(activeCatalogue).toContain("insgesamt **275 Formulierungen**");
+    for (const type of INTEGRAL_TYPES) {
+      for (const template of QUESTION_TEMPLATES[type]) {
+        expect(activeCatalogue).toContain(template.render({
+          ...context, functionName: "<F>", argumentName: "<v>", argumentValue: "<a>", secondArgumentValue: "<b>",
+          targetValue: "<I>", missingEndpoint: "upper"
+        }));
+      }
+    }
     expect(activeCatalogue).toContain("questions-legacy.md");
   });
 });
@@ -108,7 +120,8 @@ describe("exercise generation", () => {
 
   it("generates eight distinct, mathematically valid questions", () => {
     const random = seededRandom(42);
-    const typeCounts = Object.fromEntries(EXERCISE_TYPES.map((type) => [type, 0])) as Record<ExerciseType, number>;
+    const originalTypes = EXERCISE_TYPES.filter((type) => !INTEGRAL_TYPES.includes(type));
+    const typeCounts = Object.fromEntries(originalTypes.map((type) => [type, 0])) as Record<ExerciseType, number>;
     const functionNames = new Set<string>();
     const argumentNames = new Set<string>();
     let quadraticsWithoutSecondDerivative = 0;
@@ -131,7 +144,7 @@ describe("exercise generation", () => {
         if (secondDerivativeCount === 0) quadraticsWithoutSecondDerivative += 1;
         else quadraticsWithSecondDerivative += 1;
       } else {
-        EXERCISE_TYPES.filter((type) => ![
+        originalTypes.filter((type) => ![
           "difference-direct",
           "absolute-change-direct",
           "relative-change-direct"
@@ -211,6 +224,7 @@ describe("exercise generation", () => {
     const random = seededRandom(7_777);
     for (let sample = 0; sample < 100; sample += 1) {
       const exercise = generateExercise(random);
+      expect(exercise.questions.some((question) => INTEGRAL_TYPES.includes(question.type))).toBe(false);
       expect(exercise.questions.some((question) => [
         "difference-direct",
         "absolute-change-direct",
@@ -253,6 +267,41 @@ describe("exercise generation", () => {
       "absolute-change-direct",
       "relative-change-direct"
     ].includes(question.type))).toHaveLength(2);
+  });
+
+  it("preserves both change slots and adds the four integral types when enabled", () => {
+    const random = seededRandom(42);
+    const settings = { ...ALL_QUESTION_SETTINGS, includeIntegralQuestions: true };
+    for (let sample = 0; sample < 100; sample += 1) {
+      const exercise = generateExercise(random, undefined, settings);
+      expect(exercise.questions).toHaveLength(8);
+      expect(exercise.questions.filter(({ type }) => INTEGRAL_TYPES.includes(type))
+        .map(({ type }) => type).sort()).toEqual([...INTEGRAL_TYPES].sort());
+      expect(exercise.questions.filter(({ type }) => ["difference-direct", "absolute-change-direct", "relative-change-direct"]
+        .includes(type))).toHaveLength(2);
+      expect(exercise.questions.filter(({ answers, formulaAnswer }) => !formulaAnswer && !answers.length).length)
+        .toBeLessThanOrEqual(2);
+      for (const question of exercise.questions) {
+        if (question.secondArgumentValue === undefined) continue;
+        const promptEndpoints = question.prompt.replaceAll("−", "-").match(/-?\d+/g)?.map(Number);
+        expect(promptEndpoints).toEqual([question.argumentValue, question.secondArgumentValue]);
+        expect(question.argumentValue).toBeLessThan(question.secondArgumentValue);
+      }
+    }
+  });
+
+  it("fills available unanswered slots with distinct integral types and preserves submitted questions", () => {
+    const random = seededRandom(781);
+    const original = generateExercise(random);
+    const enabled = regenerateRemainingQuestions(original, 6, {
+      ...ALL_QUESTION_SETTINGS, includeIntegralQuestions: true
+    }, random);
+    expect(enabled.questions.slice(0, 6)).toEqual(original.questions.slice(0, 6));
+    expect(enabled.questions.slice(6).every(({ type }) => INTEGRAL_TYPES.includes(type))).toBe(true);
+    expect(enabled.questions[6].type).not.toBe(enabled.questions[7].type);
+    const disabled = regenerateRemainingQuestions(enabled, 7, DEFAULT_EXERCISE_SETTINGS, random);
+    expect(disabled.questions[6]).toBe(enabled.questions[6]);
+    expect(INTEGRAL_TYPES).not.toContain(disabled.questions[7].type);
   });
 });
 

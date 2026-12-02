@@ -11,14 +11,19 @@ import {
 } from "./polynomial";
 import {
   derivativeOrderForType,
-  EXERCISE_TYPES,
+  INTEGRAL_TYPES,
   QUESTION_TEMPLATES,
   type AnswerMode,
   type ExerciseType,
+  type MissingEndpoint,
   type QuestionTemplate,
   type TemplateContext,
   type TerminologyLevel
 } from "./questionTemplates";
+import {
+  antiderivativeThroughPoint, generateIntegralEndpoint, integrateInterval, splitAreaIntegrals, type AreaIntegral
+} from "./integralQuestions";
+import type { PolynomialAnswer } from "./polynomialAnswers";
 import { formatCalculationPath } from "./resultFormatting";
 
 export type FunctionQuestion = {
@@ -28,6 +33,9 @@ export type FunctionQuestion = {
   derivativeOrder: 0 | 1 | 2;
   argumentValue: number;
   secondArgumentValue?: number;
+  areaIntegrals?: AreaIntegral[];
+  formulaAnswer?: PolynomialAnswer;
+  missingEndpoint?: MissingEndpoint;
   targetValue: number;
   prompt: string;
   answers: number[];
@@ -43,11 +51,13 @@ export type Exercise = {
 export type ExerciseSettings = {
   terminologyLevel: TerminologyLevel;
   includeChangeQuestions: boolean;
+  includeIntegralQuestions?: boolean;
 };
 
 export const DEFAULT_EXERCISE_SETTINGS: ExerciseSettings = {
   terminologyLevel: 3,
-  includeChangeQuestions: false
+  includeChangeQuestions: false,
+  includeIntegralQuestions: false
 };
 
 const FUNCTION_NAMES = ["f", "g", "h", "N", "S", "P", "p", "K", "E", "G"] as const;
@@ -88,13 +98,6 @@ const CORE_DIRECT_TYPES: ExerciseType[] = [
   "function-direct",
   "first-direct",
   "second-direct"
-];
-
-const DIRECT_TYPES: ExerciseType[] = [
-  ...CORE_DIRECT_TYPES,
-  "difference-direct",
-  "absolute-change-direct",
-  "relative-change-direct"
 ];
 
 const INVERSE_TYPES: ExerciseType[] = [
@@ -232,33 +235,78 @@ function generateQuestion(
   const derivativeOrder = derivativeOrderForType(type);
   const coefficients = derivativeOfOrder(polynomial.coefficients, derivativeOrder);
   const argumentValue = randomInteger(-4, 4, random);
-  let secondArgumentValue: number | undefined;
   let targetValue = 0;
   let answers: number[];
+
+  if (questionTemplate.answerMode === "antiderivative") {
+    targetValue = randomInteger(-10, 10, random);
+    return {
+      type,
+      answerMode: questionTemplate.answerMode,
+      terminologyLevel: questionTemplate.terminologyLevel,
+      derivativeOrder,
+      argumentValue,
+      targetValue,
+      formulaAnswer: antiderivativeThroughPoint(polynomial, argumentName, argumentValue, targetValue),
+      answers: [],
+      prompt: questionTemplate.render({
+        functionName, argumentName, argumentValue: displayNumber(argumentValue),
+        secondArgumentValue: "", targetValue: displayNumber(targetValue)
+      })
+    };
+  }
+
+  if (questionTemplate.answerMode === "integral-endpoint") {
+    const missingEndpoint = random() < 0.5 ? "lower" : "upper";
+    const result = generateIntegralEndpoint(polynomial, argumentValue, missingEndpoint, allowNoSolution, random);
+    if (!result) return null;
+    return {
+      ...result,
+      type,
+      answerMode: questionTemplate.answerMode,
+      terminologyLevel: questionTemplate.terminologyLevel,
+      derivativeOrder,
+      argumentValue,
+      missingEndpoint,
+      prompt: questionTemplate.render({
+        functionName,
+        argumentName,
+        argumentValue: displayNumber(argumentValue),
+        secondArgumentValue: "",
+        targetValue: displayNumber(result.targetValue),
+        missingEndpoint
+      })
+    };
+  }
 
   if (
     questionTemplate.answerMode === "difference"
     || questionTemplate.answerMode === "absolute-change"
     || questionTemplate.answerMode === "relative-change"
+    || questionTemplate.answerMode === "integral"
+    || questionTemplate.answerMode === "area"
   ) {
-    secondArgumentValue = randomItem(
+    const otherPosition = randomItem(
       Array.from({ length: 9 }, (_, index) => index - 4)
         .filter((value) => value !== argumentValue),
       random
     );
-    const firstPosition = Math.min(argumentValue, secondArgumentValue);
-    const secondPosition = Math.max(argumentValue, secondArgumentValue);
-    const firstValue = evaluatePolynomial(coefficients, firstPosition);
-    const secondValue = evaluatePolynomial(coefficients, secondPosition);
-    if (questionTemplate.answerMode === "relative-change" && firstValue === 0) return null;
-
-    secondArgumentValue = secondPosition;
-    if (questionTemplate.answerMode === "difference") {
-      targetValue = (secondValue - firstValue) / (secondPosition - firstPosition);
-    } else if (questionTemplate.answerMode === "absolute-change") {
-      targetValue = secondValue - firstValue;
+    const firstPosition = Math.min(argumentValue, otherPosition);
+    const secondPosition = Math.max(argumentValue, otherPosition);
+    const areaIntegrals = questionTemplate.answerMode === "area"
+      ? splitAreaIntegrals(polynomial, firstPosition, secondPosition)
+      : undefined;
+    if (areaIntegrals) {
+      targetValue = areaIntegrals.reduce((total, { value }) => total + Math.abs(value), 0);
+    } else if (questionTemplate.answerMode === "integral") {
+      targetValue = integrateInterval(polynomial, firstPosition, secondPosition);
     } else {
-      targetValue = (secondValue - firstValue) / firstValue;
+      const firstValue = evaluatePolynomial(coefficients, firstPosition);
+      const change = evaluatePolynomial(coefficients, secondPosition) - firstValue;
+      if (questionTemplate.answerMode === "relative-change" && firstValue === 0) return null;
+      targetValue = questionTemplate.answerMode === "difference" ? change / (secondPosition - firstPosition)
+        : questionTemplate.answerMode === "relative-change" ? change / firstValue
+          : change;
     }
     answers = [targetValue];
     return {
@@ -267,13 +315,14 @@ function generateQuestion(
       terminologyLevel: questionTemplate.terminologyLevel,
       derivativeOrder,
       argumentValue: firstPosition,
-      secondArgumentValue,
+      secondArgumentValue: secondPosition,
+      areaIntegrals,
       targetValue,
       prompt: questionTemplate.render({
         functionName,
         argumentName,
         argumentValue: displayNumber(firstPosition),
-        secondArgumentValue: displayNumber(secondArgumentValue),
+        secondArgumentValue: displayNumber(secondPosition),
         targetValue: displayNumber(targetValue)
       }),
       answers
@@ -307,7 +356,6 @@ function generateQuestion(
     terminologyLevel: questionTemplate.terminologyLevel,
     derivativeOrder,
     argumentValue,
-    secondArgumentValue,
     targetValue,
     prompt: questionTemplate.render(context),
     answers
@@ -322,10 +370,8 @@ function typeCannotHaveSolution(type: ExerciseType, polynomial: Polynomial): boo
   return candidates.one.length === 0 && candidates.multiple.length === 0;
 }
 
-function enabledExerciseTypes(settings: ExerciseSettings): ExerciseType[] {
-  return settings.includeChangeQuestions
-    ? [...EXERCISE_TYPES]
-    : EXERCISE_TYPES.filter((type) => !CHANGE_TYPES.includes(type));
+function hasNoSolution(question: FunctionQuestion): boolean {
+  return !question.formulaAnswer && question.answers.length === 0;
 }
 
 function quadraticQuestionTypeSchedule(
@@ -382,7 +428,7 @@ function questionTypeSchedule(
     return shuffled(schedule, random);
   }
 
-  const enabledTypes = enabledExerciseTypes(settings);
+  const enabledTypes = [...CORE_DIRECT_TYPES, ...INVERSE_TYPES];
   while (schedule.length < QUESTION_COUNT) {
     const unavoidableNoSolutions = schedule
       .filter((type) => typeCannotHaveSolution(type, polynomial))
@@ -396,6 +442,15 @@ function questionTypeSchedule(
   return shuffled(schedule, random);
 }
 
+function addIntegralTypes(schedule: ExerciseType[], random: RandomSource): ExerciseType[] {
+  const changes = schedule.filter((type) => CHANGE_TYPES.includes(type));
+  const core = schedule.filter((type) => !CHANGE_TYPES.includes(type));
+  return shuffled([
+    ...INTEGRAL_TYPES, ...changes,
+    ...core.slice(0, QUESTION_COUNT - INTEGRAL_TYPES.length - changes.length)
+  ], random);
+}
+
 function generateQuestionSet(
   polynomial: Polynomial,
   functionName: string,
@@ -406,7 +461,8 @@ function generateQuestionSet(
   const questions: FunctionQuestion[] = [];
   const prompts = new Set<string>();
   const calculationPaths = new Set<string>();
-  const schedule = questionTypeSchedule(polynomial, random, settings);
+  const baseSchedule = questionTypeSchedule(polynomial, random, settings);
+  const schedule = settings.includeIntegralQuestions ? addIntegralTypes(baseSchedule, random) : baseSchedule;
   let noSolutionCount = 0;
 
   for (let scheduleIndex = 0; scheduleIndex < schedule.length; scheduleIndex += 1) {
@@ -440,7 +496,7 @@ function generateQuestionSet(
       prompts.add(question.prompt);
       calculationPaths.add(calculationPath);
       questions.push(question);
-      if (question.answers.length === 0) noSolutionCount += 1;
+      if (hasNoSolution(question)) noSolutionCount += 1;
       generated = true;
     }
 
@@ -482,11 +538,15 @@ export function regenerateRemainingQuestions(
     exercise.functionName,
     exercise.argumentName
   )));
-  let noSolutionCount = questions.filter((question) => question.answers.length === 0).length;
+  let noSolutionCount = questions.filter(hasNoSolution).length;
   let secondDerivativeCount = questions.filter((question) => question.derivativeOrder === 2).length;
   let changeQuestionCount = questions.filter((question) => CHANGE_TYPES.includes(question.type)).length;
+  const requiredIntegralTypes = new Set(settings.includeIntegralQuestions
+    ? shuffled(INTEGRAL_TYPES.filter((type) => !questions.some((question) => question.type === type)), random)
+      .slice(0, QUESTION_COUNT - questions.length)
+    : []);
   const targetChangeQuestionCount = settings.includeChangeQuestions
-    ? Math.min(2, changeQuestionCount + QUESTION_COUNT - questions.length)
+    ? Math.min(2, changeQuestionCount + QUESTION_COUNT - questions.length - requiredIntegralTypes.size)
     : changeQuestionCount;
 
   for (let attempts = 0; questions.length < QUESTION_COUNT && attempts < MAX_GENERATION_ATTEMPTS; attempts += 1) {
@@ -506,12 +566,15 @@ export function regenerateRemainingQuestions(
       );
       if (prompts.has(question.prompt) || calculationPaths.has(calculationPath)) continue;
       const isChangeQuestion = CHANGE_TYPES.includes(question.type);
+      const isRequiredIntegral = requiredIntegralTypes.has(question.type);
+      if (INTEGRAL_TYPES.includes(question.type) && !isRequiredIntegral) continue;
       if (!settings.includeChangeQuestions && isChangeQuestion) continue;
       if (isChangeQuestion && changeQuestionCount >= targetChangeQuestionCount) continue;
       const remainingSlots = QUESTION_COUNT - questions.length;
       const remainingChangeQuestions = targetChangeQuestionCount - changeQuestionCount;
-      if (!isChangeQuestion && remainingSlots <= remainingChangeQuestions) continue;
-      if (question.answers.length === 0 && noSolutionCount >= MAX_NO_SOLUTION_QUESTIONS) continue;
+      if (!isChangeQuestion && !isRequiredIntegral
+        && remainingSlots <= remainingChangeQuestions + requiredIntegralTypes.size) continue;
+      if (hasNoSolution(question) && noSolutionCount >= MAX_NO_SOLUTION_QUESTIONS) continue;
       if (
         exercise.polynomial.degree === 2
         && question.derivativeOrder === 2
@@ -519,9 +582,10 @@ export function regenerateRemainingQuestions(
       ) continue;
 
       questions.push(question);
+      requiredIntegralTypes.delete(question.type);
       prompts.add(question.prompt);
       calculationPaths.add(calculationPath);
-      if (question.answers.length === 0) noSolutionCount += 1;
+      if (hasNoSolution(question)) noSolutionCount += 1;
       if (question.derivativeOrder === 2) secondDerivativeCount += 1;
       if (isChangeQuestion) changeQuestionCount += 1;
       if (questions.length === QUESTION_COUNT) break;

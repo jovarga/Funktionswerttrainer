@@ -132,7 +132,7 @@ export const ECONOMICS_QUESTION_TEMPLATES: readonly EconomicsQuestionTemplate[] 
     "Bestimmen Sie die Gewinngrenze."
   ] },
   { id: 29, topic: "cournot", formulations: [
-    "Bestimmen Sie den Cournotschen Punkt. Geben Sie ihn in der Form (x,y) an."
+    "Bestimmen Sie den Cournotschen Punkt. Geben Sie ihn in der Form (x|y) an."
   ] },
   { id: 30, topic: "profit", formulations: [
     "Bestimmen Sie die Gewinnschwelle.",

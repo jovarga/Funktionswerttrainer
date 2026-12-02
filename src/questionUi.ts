@@ -8,11 +8,17 @@ import {
   uniqueSorted
 } from "./answers";
 import type { AnswerPresentation } from "./multipleChoice";
-import type { StatementChoice } from "./statementQuestions";
+import type { StatementAnswer } from "./statementQuestions";
+import { drawFunctionGraph, type FunctionPlot } from "./graphPlot";
+import {
+  formatPolynomialAnswer, parsePolynomialAnswer, polynomialAnswerMatches, type PolynomialAnswer
+} from "./polynomialAnswers";
 
 export type DisplayQuestion = {
   prompt: string;
   answers: number[];
+  formulaAnswer?: PolynomialAnswer;
+  answerLabels?: Readonly<Record<number, string>>;
   answerKind?: "set" | "coordinate";
   coordinateLabels?: [string, string];
   partLabel?: string;
@@ -26,12 +32,16 @@ export type SubmittedAnswer = {
   multipleChoice?: {
     choices: number[];
     selected: number[];
+    labels?: string[];
+    graphs?: FunctionPlot[];
+    singleChoice?: boolean;
   };
   statements?: {
     prompt: string;
-    choices: StatementChoice[];
+    choices: StatementAnswer[];
     selected: number[];
   };
+  noSolutionSelected?: boolean;
 };
 
 type QuestionUiOptions<T extends DisplayQuestion> = {
@@ -43,10 +53,13 @@ type QuestionUiOptions<T extends DisplayQuestion> = {
   submittedAnswers: SubmittedAnswer[];
   getQuestions: () => readonly T[];
   calculationPath: (question: T) => string;
+  calculationNote?: (question: T) => string | undefined;
   showCalculationPaths: () => boolean;
   onRestart: () => void;
   restartLabel?: string;
   answerPresentation?: (question: T) => AnswerPresentation;
+  explicitNoSolution?: boolean;
+  focusHeadingOnAdvance?: boolean;
 };
 
 function createElement<K extends keyof HTMLElementTagNameMap>(
@@ -60,14 +73,23 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+type ChoiceGridOptions = {
+  labels?: readonly { text: string; calculationLatex?: string; calculationNote?: string }[];
+  statements?: boolean;
+  graphs?: readonly FunctionPlot[];
+  singleChoice?: boolean;
+  observePlot?: (canvas: HTMLCanvasElement, plot: FunctionPlot) => void;
+};
+
 function createChoiceGrid(
   values: readonly number[],
   idPrefix: string,
   review?: { selected: readonly number[]; answers: readonly number[]; tolerance: number },
-  labels?: readonly { text: string; calculationLatex?: string; calculationNote?: string }[]
+  { labels, statements, graphs, singleChoice, observePlot }: ChoiceGridOptions = {}
 ): { grid: HTMLDivElement; checkboxes: HTMLInputElement[] } {
   const grid = createElement("div", review ? "answer-choices result__choices" : "answer-choices");
-  if (labels) grid.classList.add("answer-choices--statements");
+  if (statements) grid.classList.add("answer-choices--statements");
+  if (graphs) grid.classList.add("answer-choices--graphs");
   if (review) {
     grid.setAttribute("role", "group");
     grid.setAttribute("aria-label", "Deine Auswahl und richtige Antworten");
@@ -76,12 +98,20 @@ function createChoiceGrid(
     const choice = createElement("label", "answer-choice");
     const checkbox = createElement("input");
     checkbox.id = `${idPrefix}-${index}`;
-    checkbox.type = "checkbox";
-    checkbox.name = review ? "submitted-choice" : "answer-choice";
+    checkbox.type = singleChoice ? "radio" : "checkbox";
+    checkbox.name = review ? `${idPrefix}-submitted-choice` : "answer-choice";
     checkbox.value = String(value);
     const choiceText = labels?.[index].text ?? String(value);
     const content = createElement("span", "answer-choice__content", choiceText);
     choice.append(checkbox, content);
+    if (graphs) {
+      const canvas = createElement("canvas", "answer-choice__graph");
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", `Koordinatendiagramm zu ${choiceText}`);
+      checkbox.setAttribute("aria-label", choiceText);
+      choice.append(canvas);
+      observePlot?.(canvas, graphs[index]);
+    }
     if (review) {
       const selected = review.selected.includes(value);
       const correct = review.answers.some((answer) => Math.abs(answer - value) <= review.tolerance);
@@ -117,12 +147,23 @@ function createChoiceGrid(
 }
 
 export function formatQuestionAnswer(question: DisplayQuestion, values = question.answers): string {
+  if (question.formulaAnswer) return formatPolynomialAnswer(question.formulaAnswer);
+  if (question.answerLabels && values.length) return values.map((value) => question.answerLabels![value]).join("; ");
   const formattedValues = values.map((value) => question.decimalPlaces === undefined
     ? formatNumber(value)
     : value.toFixed(question.decimalPlaces).replace(/\.?0+$/, ""));
   return question.answerKind === "coordinate" && values.length === 2
-    ? `(${formattedValues.join(", ")})`
+    ? `(${formattedValues.join("|")})`
     : values.length ? formattedValues.join("; ") : "Keine Lösung";
+}
+
+function createNoSolutionControl(): { label: HTMLLabelElement; input: HTMLInputElement } {
+  const label = createElement("label", "no-solution");
+  const input = createElement("input");
+  input.type = "checkbox";
+  input.name = "no-solution";
+  label.append(input, createElement("span", undefined, "Keine Lösung"));
+  return { label, input };
 }
 
 export function questionAnswersMatch(question: DisplayQuestion, submitted: number[]): boolean {
@@ -138,13 +179,30 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
   render: (shouldFocus?: boolean) => void;
 } {
   const { submittedAnswers, flow, progress, status } = options;
+  const plots = new WeakMap<HTMLCanvasElement, FunctionPlot>();
+  let plotObserver: ResizeObserver | undefined;
+
+  function observePlot(canvas: HTMLCanvasElement, plot: FunctionPlot): void {
+    plotObserver ??= new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const element = target as HTMLCanvasElement;
+        const model = plots.get(element);
+        if (model) drawFunctionGraph(element, model, true);
+      }
+    });
+    plots.set(canvas, plot);
+    plotObserver.observe(canvas);
+  }
 
   function renderCompletedQuestion(question: T, submitted: SubmittedAnswer, index: number): HTMLLIElement {
     const item = createElement("li", `result ${submitted.correct ? "result--correct" : "result--wrong"}`);
     const mark = createElement("span", "result__status", submitted.correct ? "✓" : "×");
     mark.setAttribute("aria-hidden", "true");
     const content = createElement("div", "result__content");
-    content.append(createElement("p", "result__question", `${index + 1}. ${submitted.statements?.prompt ?? question.prompt}`));
+    const prompt = submitted.statements?.prompt ?? question.prompt;
+    const heading = createElement("p", "result__question", `${index + 1}. ${prompt}`);
+    heading.classList.toggle("result__question--multiline", prompt.includes("\n"));
+    content.append(heading);
     if (submitted.statements) {
       const statements = submitted.statements;
       const correctIndices = statements.choices.flatMap((choice, choiceIndex) => choice.correct ? [choiceIndex] : []);
@@ -152,14 +210,17 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
         statements.choices.map((_, choiceIndex) => choiceIndex),
         `${options.answerIdPrefix}-review-${index}`,
         { selected: statements.selected, answers: correctIndices, tolerance: 0 },
-        statements.choices.map((choice) => ({
-          text: choice.text,
-          calculationLatex: options.showCalculationPaths() ? choice.calculationLatex : undefined,
-          calculationNote: options.showCalculationPaths() ? choice.calculationNote : undefined
-        }))
+        {
+          statements: true,
+          labels: statements.choices.map((choice) => ({
+            text: choice.text,
+            calculationLatex: options.showCalculationPaths() ? choice.calculationLatex : undefined,
+            calculationNote: options.showCalculationPaths() ? choice.calculationNote : undefined
+          }))
+        }
       );
       content.append(grid);
-      if (!correctIndices.length) content.append(createElement("p", "result__detail", "Keine der Aussagen ist richtig."));
+      if (!options.explicitNoSolution && !correctIndices.length) content.append(createElement("p", "result__detail", "Keine der Aussagen ist richtig."));
     } else if (submitted.multipleChoice) {
       const { grid } = createChoiceGrid(
         submitted.multipleChoice.choices,
@@ -168,12 +229,38 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
           selected: submitted.multipleChoice.selected,
           answers: question.answers,
           tolerance: question.answerTolerance ?? ANSWER_TOLERANCE
+        },
+        {
+          labels: submitted.multipleChoice.labels?.map((text) => ({ text })),
+          graphs: submitted.multipleChoice.graphs,
+          singleChoice: submitted.multipleChoice.singleChoice,
+          observePlot
         }
       );
       content.append(grid);
-      if (!question.answers.length) content.append(createElement("p", "result__detail", "Richtig: Keine Lösung"));
+      if (!options.explicitNoSolution && !question.answers.length) content.append(createElement("p", "result__detail", "Richtig: Keine Lösung"));
+    } else if (question.formulaAnswer) {
+      content.append(createElement("p", "result__detail", `Deine Antwort: ${submitted.displayValue}`));
+      const correctAnswer = createElement("p", "result__detail", "Richtig: ");
+      const math = createElement("span");
+      katex.render(formatPolynomialAnswer(question.formulaAnswer, true), math, { output: "htmlAndMathml" });
+      correctAnswer.append(math);
+      content.append(correctAnswer);
     } else {
       content.append(createElement("p", "result__detail", `Deine Antwort: ${submitted.displayValue} · Richtig: ${formatQuestionAnswer(question)}`));
+    }
+    if (submitted.noSolutionSelected !== undefined) {
+      const { label, input } = createNoSolutionControl();
+      const correct = submitted.statements
+        ? !submitted.statements.choices.some((choice) => choice.correct)
+        : !question.answers.length;
+      input.checked = submitted.noSolutionSelected;
+      input.disabled = true;
+      label.classList.add("no-solution--review");
+      label.classList.toggle("no-solution--correct", correct);
+      label.classList.toggle("no-solution--wrong", input.checked && !correct);
+      input.setAttribute("aria-label", `Keine Lösung: ${correct ? "richtig" : "falsch"}`);
+      content.append(label);
     }
     if (options.showCalculationPaths() && !submitted.statements) {
       const calculation = createElement("p", "result__calculation");
@@ -181,6 +268,8 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
       const math = createElement("span", "result__calculation-math");
       katex.render(options.calculationPath(question), math, { throwOnError: false, output: "htmlAndMathml" });
       calculation.append(math);
+      const note = options.calculationNote?.(question);
+      if (note) calculation.append(createElement("span", "answer-choice__note", note));
       content.append(calculation);
     }
     const accessibleStatus = createElement("span", "visually-hidden", submitted.correct
@@ -198,12 +287,53 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
     heading.id = options.headingId;
     const form = createElement("form", "answer-form");
     form.noValidate = true;
+    article.append(createElement("p", "question-number", question.partLabel ?? `Frage ${index + 1}`), heading, form);
 
-    function submitValues(values: number[], multipleChoice?: SubmittedAnswer["multipleChoice"]): void {
+    if (question.formulaAnswer) {
+      const answer = question.formulaAnswer;
+      const label = createElement("label", undefined, "Deine Stammfunktion");
+      const inputs = createElement("div", "answer-inputs");
+      const row = createElement("div", "answer-row");
+      const input = createElement("input");
+      input.id = `${options.answerIdPrefix}-0`;
+      input.type = "text";
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.maxLength = 256;
+      label.htmlFor = input.id;
+      const variable = answer.argumentName;
+      const hint = createElement("p", "answer-form__hint", `Eingabe z. B. ${variable}^3/3 + 2${variable} - 1`);
+      hint.id = `${options.answerIdPrefix}-formula-hint`;
+      input.setAttribute("aria-describedby", hint.id);
+      row.append(input);
+      inputs.append(row, hint);
+      const submit = createElement("button", "submit-answer", "Antwort prüfen");
+      submit.type = "submit";
+      form.append(label, inputs, submit);
+      input.addEventListener("input", () => input.setCustomValidity(""));
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const coefficients = parsePolynomialAnswer(input.value, variable);
+        if (!coefficients) {
+          input.setCustomValidity(`Bitte gib ein Polynom in ${variable} ein.`);
+          input.reportValidity();
+          return;
+        }
+        submittedAnswers.push({
+          displayValue: input.value.trim(),
+          correct: polynomialAnswerMatches(answer, coefficients)
+        });
+        render(true);
+      });
+      return article;
+    }
+
+    function submitValues(values: number[], multipleChoice?: SubmittedAnswer["multipleChoice"], noSolutionSelected?: boolean): void {
       submittedAnswers.push({
         displayValue: formatQuestionAnswer(question, values),
         correct: questionAnswersMatch(question, values),
-        multipleChoice
+        multipleChoice,
+        noSolutionSelected
       });
       render(true);
     }
@@ -219,8 +349,26 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
       fieldset.append(createElement("legend", undefined, "Deine Antwort"));
       const values = presentation.kind === "statements" ? presentation.choices.map((_, choiceIndex) => choiceIndex)
         : presentation.choices;
-      const { grid, checkboxes } = createChoiceGrid(values, options.answerIdPrefix, undefined, statements?.choices);
+      const choicePresentation = presentation.kind === "multiple-choice" ? presentation : undefined;
+      const { labels, graphs, singleChoice } = choicePresentation ?? {};
+      const { grid, checkboxes } = createChoiceGrid(values, options.answerIdPrefix, undefined, {
+        labels: statements?.choices ?? labels?.map((text) => ({ text })),
+        statements: Boolean(statements), graphs, singleChoice, observePlot
+      });
       fieldset.append(grid);
+      const noSolution = options.explicitNoSolution ? createNoSolutionControl() : undefined;
+      if (noSolution) {
+        noSolution.label.classList.add("no-solution--choice");
+        fieldset.append(noSolution.label);
+        noSolution.input.addEventListener("change", () => {
+          noSolution.input.setCustomValidity("");
+          checkboxes.forEach((checkbox) => {
+            checkbox.disabled = noSolution.input.checked;
+            if (checkbox.disabled) checkbox.checked = false;
+          });
+        });
+        fieldset.addEventListener("change", () => noSolution.input.setCustomValidity(""));
+      }
       const submit = createElement("button", "submit-answer", "Antwort prüfen");
       submit.type = "submit";
       form.append(fieldset, submit);
@@ -229,17 +377,22 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
         const selected = checkboxes.flatMap((checkbox, choiceIndex) => (
           checkbox.checked ? [values[choiceIndex]] : []
         ));
+        if (noSolution && !noSolution.input.checked && !selected.length) {
+          noSolution.input.setCustomValidity("Wähle mindestens eine Antwort oder Keine Lösung.");
+          noSolution.input.reportValidity();
+          return;
+        }
         if (statements) {
           const expected = statements.choices.flatMap((choice, choiceIndex) => choice.correct ? [choiceIndex] : []);
           submittedAnswers.push({
             displayValue: selected.length ? selected.map((choiceIndex) => statements.choices[choiceIndex].id).join("; ") : "Keine Aussage",
             correct: answerSetsMatch(expected, selected, 0),
-            statements: { prompt: statements.prompt, choices: statements.choices, selected }
+            statements: { prompt: statements.prompt, choices: statements.choices, selected },
+            noSolutionSelected: noSolution?.input.checked
           });
           render(true);
-        } else submitValues(selected, { choices: [...values], selected });
+        } else submitValues(selected, { choices: [...values], selected, labels, graphs, singleChoice }, noSolution?.input.checked);
       });
-      article.append(createElement("p", "question-number", question.partLabel ?? `Frage ${index + 1}`), heading, form);
       return article;
     }
 
@@ -253,11 +406,7 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
     add.type = "button";
     add.title = "Weiteres Eingabefeld hinzufügen";
     add.setAttribute("aria-label", add.title);
-    const noSolutionLabel = createElement("label", "no-solution");
-    const noSolution = createElement("input");
-    noSolution.type = "checkbox";
-    noSolution.name = "no-solution";
-    noSolutionLabel.append(noSolution, createElement("span", undefined, "Keine Lösung"));
+    const { label: noSolutionLabel, input: noSolution } = createNoSolutionControl();
     tools.append(add, noSolutionLabel);
 
     function updateRows(): void {
@@ -339,12 +488,12 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
       }
       submitValues(values);
     });
-    article.append(createElement("p", "question-number", question.partLabel ?? `Frage ${index + 1}`), heading, form);
     return article;
   }
 
   function render(shouldFocus = false): void {
     const questions = options.getQuestions();
+    plotObserver?.disconnect();
     flow.replaceChildren();
     const results = createElement("ol", "results");
     submittedAnswers.forEach((answer, index) => results.append(renderCompletedQuestion(questions[index], answer, index)));
@@ -377,6 +526,16 @@ export function createQuestionUi<T extends DisplayQuestion>(options: QuestionUiO
       status.textContent = "Alle Fragen sind beantwortet.";
     }
     if (shouldFocus) requestAnimationFrame(() => {
+      if (options.focusHeadingOnAdvance && submittedAnswers.length < questions.length) {
+        const heading = flow.querySelector<HTMLElement>(".current-question h1");
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+          if (submittedAnswers.length) heading.parentElement?.scrollIntoView({ block: "start" });
+          else flow.closest(".answer-panel")?.scrollTo({ top: 0 });
+        }
+        return;
+      }
       flow.querySelector<HTMLElement>(`#${options.answerIdPrefix}-0, .button--secondary`)?.focus();
     });
   }

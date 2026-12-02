@@ -11,7 +11,7 @@ describe("coordinate answers", () => {
   });
 
   it("shows a coordinate pair and preserves unordered comparison for ordinary answers", () => {
-    expect(formatQuestionAnswer(question)).toBe("(2, 10)");
+    expect(formatQuestionAnswer(question)).toBe("(2|10)");
     expect(questionAnswersMatch({ prompt: "", answers: [2, 10] }, [10, 2])).toBe(true);
   });
 });

@@ -44,7 +44,7 @@
           </div>
         </section>
 
-        <section class="answer-panel" aria-label="Übungsbereich">
+        <section class="answer-panel" aria-label="Übungsbereich" tabindex="0">
           <div class="exercise-workspace">
           <div class="queue-header">
             <p class="eyebrow">Deine Aufgaben</p>
@@ -91,6 +91,47 @@
       </div>
           </div>
 
+          <div class="topic-page" id="graphs-workspace" role="tabpanel" aria-labelledby="graphs-tab" tabindex="0" hidden>
+            <header class="app-header">
+              <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
+                <img class="brand__mark" src="/icon-192.png" alt="" width="36" height="36" />
+                <span>Funktionswerttrainer</span>
+              </a>
+              <div class="header-actions">
+                <span class="topic">Funktionsgraphen</span>
+                <button class="settings-button" id="graph-settings-button" type="button" aria-label="Einstellungen öffnen">
+                  <span class="settings-button__icon" aria-hidden="true">⚙</span>
+                  <span class="settings-button__label">Einstellungen</span>
+                </button>
+              </div>
+            </header>
+            <div class="exercise">
+              <section class="function-panel function-panel--graph" aria-labelledby="graph-label">
+                <div class="function-panel__content">
+                  <p class="graph-given" id="graph-label">
+                    <span>Gegeben ist</span> <span class="graph-given__formula" id="graph-symbol"></span>
+                  </p>
+                  <p class="graph-given__relation" id="graph-reference" hidden></p>
+                  <canvas id="function-graph" class="function-graph" role="img"></canvas>
+                </div>
+              </section>
+              <section class="answer-panel" aria-label="Übungen zu Funktionsgraphen" tabindex="0">
+                <div class="exercise-workspace">
+                  <div class="queue-header">
+                    <p class="eyebrow">Deine Aufgaben</p>
+                    <p class="progress" id="graph-progress">1 von 8</p>
+                  </div>
+                  <div class="question-flow" id="graph-question-flow"></div>
+                  <p class="visually-hidden" id="graph-answer-status" role="status" aria-live="polite"></p>
+                </div>
+                <button class="new-function" id="new-graph" type="button">
+                  <span class="new-function__icon" aria-hidden="true">↻</span>
+                  <span>Graph überspringen</span>
+                </button>
+              </section>
+            </div>
+          </div>
+
           <div class="topic-page" id="economics-workspace" role="tabpanel" aria-labelledby="economics-tab" tabindex="0" hidden>
             <header class="app-header">
               <a class="brand" href="/" aria-label="Funktionswerttrainer Startseite">
@@ -110,7 +151,7 @@
                   </div>
                 </div>
               </section>
-              <section class="answer-panel" aria-label="Übungen zur Kosten- und Preistheorie">
+              <section class="answer-panel" aria-label="Übungen zur Kosten- und Preistheorie" tabindex="0">
                 <div class="exercise-workspace">
                   <div class="queue-header">
                     <p class="eyebrow">Deine Aufgaben</p>
@@ -170,7 +211,7 @@
                   <p class="extended-statement">Die Länge einer Stange in Abhängigkeit von der Temperatur ist durch <span id="thermal-formula"></span> gegeben.</p>
                 </div>
               </section>
-              <section class="answer-panel" aria-label="Erweiterte Aufgaben">
+              <section class="answer-panel" aria-label="Erweiterte Aufgaben" tabindex="0">
                 <div class="exercise-workspace">
                   <div class="queue-header">
                     <p class="eyebrow">Deine Aufgaben</p>
@@ -207,6 +248,10 @@
             <button class="exercise-tab" id="functions-tab" type="button" role="tab" aria-label="Funktionen und Ableitungen" aria-selected="true" aria-controls="functions-workspace" tabindex="0">
               <span class="exercise-tab__icon" data-exercise-icon="functions" aria-hidden="true"></span>
               <span class="exercise-tab__label">Funktionen und Ableitungen</span>
+            </button>
+            <button class="exercise-tab" id="graphs-tab" type="button" role="tab" aria-label="Funktionsgraphen" aria-selected="false" aria-controls="graphs-workspace" tabindex="-1">
+              <span class="exercise-tab__icon" data-exercise-icon="graphs" aria-hidden="true"></span>
+              <span class="exercise-tab__label">Funktionsgraphen</span>
             </button>
             <button class="exercise-tab" id="economics-tab" type="button" role="tab" aria-label="Kosten- und Preistheorie" aria-selected="false" aria-controls="economics-workspace" tabindex="-1">
               <span class="exercise-tab__icon" data-exercise-icon="economics" aria-hidden="true"></span>
@@ -251,7 +296,7 @@
         </fieldset>
 
         <label class="settings-select" for="answer-input-mode">
-          <span>Antwortformat</span>
+          <span id="answer-input-mode-label">Antwortformat</span>
           <select id="answer-input-mode">
             <option value="text">Nur Eingabefelder</option>
             <option value="multiple-choice">Multiple Choice</option>
@@ -266,6 +311,10 @@
         <label class="settings-check">
           <input id="include-change-questions" type="checkbox" />
           <span>Differenzenquotient, absolute und relative Änderung</span>
+        </label>
+        <label class="settings-check">
+          <input id="include-integral-questions" type="checkbox" />
+          <span id="integral-questions-label">Integral und Flächeninhalt</span>
         </label>
       </dialog>
     </div>

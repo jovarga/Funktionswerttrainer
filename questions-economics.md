@@ -26,7 +26,7 @@ eine Formulierung des gewählten Typs gezogen. Die elf Fragen werden zufällig a
 - Bei linearer Kostenfunktion werden die Typen 6, 10 und 13 nicht gezogen, weil die entsprechenden Funktionen konstant sind und unendlich viele Lösungen entstehen können.
 - Existiert kein positives Betriebsoptimum oder Betriebsminimum, ist die Antwort `Keine Lösung`.
 - Bei Budgetfragen ist die größte finanzierbare reelle Menge gesucht.
-- Der Cournotsche Punkt wird als geordnetes Paar `(Menge, Preis)` eingegeben.
+- Der Cournotsche Punkt wird als geordnetes Paar `(Menge|Preis)` eingegeben.
 - Numerische Antworten verwenden wie im bisherigen Trainer Dezimalpunkt und eine Toleranz von `0.2`.
 - Direkte Zahlenwerte stammen aus ganzen Mengen zwischen 2 und der Sättigungsmenge. Die Menge 1 wird vermieden, damit die Formulierungen im Plural natürlich bleiben. Inverse Zielwerte werden durch Runden des Werts an einer solchen Menge erzeugt und anschließend exakt neu gelöst.
 - Ein Fragensatz enthält höchstens zwei Fragen ohne Lösung und keine wiederholten Rechenwege.
@@ -177,4 +177,4 @@ für die Berechnung und Auswertung.
 
 ## Cournotscher Punkt
 
-29a. Bestimmen Sie den Cournotschen Punkt. Geben Sie ihn in der Form (x,y) an.
+29a. Bestimmen Sie den Cournotschen Punkt. Geben Sie ihn in der Form (x|y) an.

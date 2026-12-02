@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ANSWER_TOLERANCE, answerSetsMatch } from "../src/answers";
 import { createAnswerPresentations, generateNumberChoices } from "../src/multipleChoice";
 import { generateExercise } from "../src/exercise";
+import { INTEGRAL_TYPES } from "../src/questionTemplates";
 
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
@@ -12,6 +13,25 @@ function seededRandom(seed: number): () => number {
 }
 
 describe("numeric multiple choice", () => {
+  it("keeps the formula in a text field and reserves numeric presentations for other integral questions", () => {
+    const random = seededRandom(319);
+    const exercise = generateExercise(random, undefined, {
+      terminologyLevel: 1, includeChangeQuestions: true, includeIntegralQuestions: true
+    });
+    const integralQuestions = exercise.questions.filter(({ type }) => INTEGRAL_TYPES.includes(type));
+    for (const [mode, statementCount] of [["multiple-choice", 4], ["mixed", 2], ["text", 0]] as const) {
+      const presentations = createAnswerPresentations(exercise.questions, mode, random, exercise);
+      expect(presentations.filter(({ kind }) => kind === "statements")).toHaveLength(statementCount);
+      exercise.questions.forEach((question, index) => {
+        if (integralQuestions.includes(question)) expect(presentations[index].kind).not.toBe("statements");
+        if (question.type === "antiderivative") expect(presentations[index].kind).toBe("text");
+      });
+    }
+    const latePresentations = createAnswerPresentations(integralQuestions, "multiple-choice", random, exercise);
+    expect(latePresentations.filter(({ kind }) => kind === "multiple-choice")).toHaveLength(3);
+    expect(latePresentations.filter(({ kind }) => kind === "text")).toHaveLength(1);
+  });
+
   it("includes every solution and excludes tolerance-accepted distractors", () => {
     const random = seededRandom(5_432);
     for (let sample = 0; sample < 200; sample += 1) {

@@ -153,24 +153,27 @@ export const STATEMENT_TEMPLATES: Record<StatementTopic, readonly StatementTempl
   ]
 };
 
-export type StatementChoice = {
+export type StatementAnswer = {
   id: string;
   topic: StatementTopic;
   text: string;
   correct: boolean;
   calculationLatex: string;
   calculationNote?: string;
+};
+
+export type StatementChoice = StatementAnswer & {
   position: number;
   interval: [number, number];
   negated: boolean;
   assertion: Assertion;
 };
 
-export type StatementPresentation = {
+export type StatementPresentation<Choice extends StatementAnswer = StatementChoice> = {
   kind: "statements";
   topic: StatementTopic | "mixed";
   prompt: string;
-  choices: StatementChoice[];
+  choices: Choice[];
 };
 
 type IntervalSigns = {
@@ -243,22 +246,23 @@ export function evaluateStatement(
   return negated ? !result : result;
 }
 
-function generateStatementChoice(
+export function generateStatementChoice(
   context: StatementContext,
   topic: StatementTopic,
   index: number,
-  random: RandomSource
+  random: RandomSource,
+  location?: { position: number; interval: [number, number] }
 ): StatementChoice {
   const template = STATEMENT_TEMPLATES[topic][index];
   const order = topic === "rates" && template.id === "A3" ? 2
     : topic === "monotonicity" || topic === "rates" ? 1 : topic === "curvature" ? 2 : 0;
   const symbol = `${context.functionName}${order ? `^{${"\\prime".repeat(order)}}` : ""}`;
-  const position = randomInteger(-5, 5, random);
+  const position = location?.position ?? randomInteger(-5, 5, random);
   const needsNonzeroStart = template.leftQuantity === "relative" || template.rightQuantity === "relative";
-  const first = needsNonzeroStart
+  const first = location?.interval[0] ?? (needsNonzeroStart
     ? randomItem(Array.from({ length: 10 }, (_, i) => i - 5).filter((value) => evaluatePolynomial(context.polynomial.coefficients, value) !== 0), random)
-    : randomInteger(-5, 4, random);
-  const second = randomInteger(first + 1, 5, random);
+    : randomInteger(-5, 4, random));
+  const second = location?.interval[1] ?? randomInteger(first + 1, 5, random);
   const interval: [number, number] = [first, second];
   const variant = randomItem(template.variants, random);
   const negated = variant.negated ?? false;

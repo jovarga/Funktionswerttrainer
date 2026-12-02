@@ -1,6 +1,7 @@
 import katex from "katex";
 import {
   ChartSpline,
+  ChartLine,
   TrendingUp,
   Gauge,
   Shuffle,
@@ -24,6 +25,8 @@ import { generateEconomicsQuestions } from "./economicsExercise";
 import { createQuestionUi, type SubmittedAnswer } from "./questionUi";
 import { generateThermalExpansionExercise } from "./advancedExercises";
 import { formatNumber } from "./answers";
+import { generateFunctionGraph, generateGraphQuestions, nextGraphDerivativeOrder } from "./graphExercise";
+import { drawFunctionGraph, graphSymbol } from "./graphPlot";
 import {
   createAnswerPresentations,
   type AnswerInputMode,
@@ -35,16 +38,24 @@ const questionFlow = document.querySelector<HTMLElement>("#question-flow");
 const progress = document.querySelector<HTMLElement>("#progress");
 const answerStatus = document.querySelector<HTMLElement>("#answer-status");
 const newFunction = document.querySelector<HTMLButtonElement>("#new-function");
+const newGraph = document.querySelector<HTMLButtonElement>("#new-graph");
+const graphCanvas = document.querySelector<HTMLCanvasElement>("#function-graph")!;
+const graphLabelSymbol = document.querySelector<HTMLElement>("#graph-symbol")!;
+const graphReference = document.querySelector<HTMLElement>("#graph-reference")!;
 const newEconomicsFunctions = document.querySelector<HTMLButtonElement>("#new-economics-functions");
 const newAdvancedExercise = document.querySelector<HTMLButtonElement>("#new-advanced-exercise");
 const settingsButton = document.querySelector<HTMLButtonElement>("#settings-button");
+const graphSettingsButton = document.querySelector<HTMLButtonElement>("#graph-settings-button");
 const settingsDialog = document.querySelector<HTMLDialogElement>("#settings-dialog");
 const settingsClose = document.querySelector<HTMLButtonElement>("#settings-close");
 const terminologyInputs = document.querySelectorAll<HTMLInputElement>("input[name='terminology-level']");
 const levelControl = document.querySelector<HTMLElement>("#level-control");
 const showCalculationPaths = document.querySelector<HTMLInputElement>("#show-calculation-paths");
 const includeChangeQuestions = document.querySelector<HTMLInputElement>("#include-change-questions");
+const includeIntegralQuestions = document.querySelector<HTMLInputElement>("#include-integral-questions");
+const integralQuestionsLabel = document.querySelector<HTMLElement>("#integral-questions-label");
 const answerInputMode = document.querySelector<HTMLSelectElement>("#answer-input-mode");
+const answerInputModeLabel = document.querySelector<HTMLElement>("#answer-input-mode-label");
 const SETTINGS_STORAGE_KEY = "funktionswerttrainer-settings";
 const exerciseTabs = document.querySelectorAll<HTMLButtonElement>(".exercise-tab");
 let formulaFitFrame = 0;
@@ -83,6 +94,7 @@ function loadSettings(): AppSettings {
       includeChangeQuestions: typeof stored?.includeChangeQuestions === "boolean"
         ? stored.includeChangeQuestions
         : DEFAULT_APP_SETTINGS.includeChangeQuestions,
+      includeIntegralQuestions: stored?.includeIntegralQuestions === true,
       showCalculationPaths: typeof stored?.showCalculationPaths === "boolean"
         ? stored.showCalculationPaths
         : DEFAULT_APP_SETTINGS.showCalculationPaths,
@@ -107,6 +119,8 @@ function saveSettings(): void {
 
 let settings = loadSettings();
 let exercise = generateExercise(Math.random, undefined, settings);
+let functionGraph = generateFunctionGraph();
+let graphQuestions = generateGraphQuestions(functionGraph, settings);
 let economicsFunctions = generateEconomicsFunctions();
 let economicsQuestions = generateEconomicsQuestions(economicsFunctions);
 let advancedExercise = generateThermalExpansionExercise();
@@ -116,6 +130,7 @@ function updateLevelControl(): void {
 }
 
 const submittedAnswers: SubmittedAnswer[] = [];
+const graphSubmittedAnswers: SubmittedAnswer[] = [];
 const economicsSubmittedAnswers: SubmittedAnswer[] = [];
 const advancedSubmittedAnswers: SubmittedAnswer[] = [];
 let functionPresentations = new WeakMap<FunctionQuestion, AnswerPresentation>();
@@ -156,6 +171,32 @@ function startNewExercise(shouldFocus = true): void {
   if (answerStatus) answerStatus.textContent = "";
   renderFormula();
   renderQuestions(shouldFocus);
+}
+
+function renderGraph(): void {
+  const { functionName, derivativeOrder } = functionGraph;
+  const symbol = `${graphSymbol(functionName, derivativeOrder)}(x)`;
+  katex.render(`${graphSymbol(functionName, derivativeOrder, true)}(x)`, graphLabelSymbol, { output: "htmlAndMathml" });
+  graphReference.hidden = derivativeOrder !== -1;
+  if (!graphReference.hidden) {
+    katex.render(`\\text{Dabei gilt } ${graphSymbol(functionName, -1)}^{\\prime}=${functionName}`,
+      graphReference, { output: "htmlAndMathml" });
+  }
+  graphCanvas.setAttribute("aria-label", `Graph von ${symbol} mit beschrifteter x- und y-Achse`);
+  drawFunctionGraph(graphCanvas, functionGraph);
+}
+
+function refreshGraphQuestions(shouldFocus = false): void {
+  graphQuestions = generateGraphQuestions(functionGraph, settings, Math.random,
+    graphQuestions.slice(0, graphSubmittedAnswers.length));
+  graphQuestionUi.render(shouldFocus);
+}
+
+function startNewGraph(): void {
+  functionGraph = generateFunctionGraph(Math.random, functionGraph, nextGraphDerivativeOrder(functionGraph.derivativeOrder));
+  graphSubmittedAnswers.splice(0);
+  renderGraph();
+  refreshGraphQuestions(true);
 }
 
 function renderFormula(): void {
@@ -244,6 +285,24 @@ const functionQuestionUi = createQuestionUi({
   answerPresentation: (question) => functionPresentations.get(question) ?? { kind: "text" }
 });
 
+const graphQuestionUi = createQuestionUi({
+  flow: document.querySelector<HTMLElement>("#graph-question-flow")!,
+  progress: document.querySelector<HTMLElement>("#graph-progress")!,
+  status: document.querySelector<HTMLElement>("#graph-answer-status")!,
+  headingId: "graph-question-heading",
+  answerIdPrefix: "graph-answer",
+  submittedAnswers: graphSubmittedAnswers,
+  getQuestions: () => graphQuestions,
+  calculationPath: (question) => question.calculationLatex,
+  calculationNote: (question) => question.calculationNote,
+  showCalculationPaths: () => settings.showCalculationPaths,
+  onRestart: startNewGraph,
+  restartLabel: "Nächster Graph",
+  answerPresentation: (question) => question.presentation,
+  explicitNoSolution: true,
+  focusHeadingOnAdvance: true
+});
+
 const economicsQuestionUi = createQuestionUi({
   flow: document.querySelector<HTMLElement>("#economics-question-flow")!,
   progress: document.querySelector<HTMLElement>("#economics-progress")!,
@@ -278,15 +337,25 @@ function renderQuestions(shouldFocus = false): void {
   functionQuestionUi.render(shouldFocus);
 }
 
+function refreshFunctionRounds(): void {
+  exercise = regenerateRemainingQuestions(exercise, submittedAnswers.length, settings);
+  renderQuestions();
+  refreshGraphQuestions();
+}
+
 renderEconomicsFormulas();
 renderFormula();
 renderQuestions();
+renderGraph();
+graphQuestionUi.render();
+new ResizeObserver(() => drawFunctionGraph(graphCanvas, functionGraph)).observe(graphCanvas);
 economicsQuestionUi.render();
 renderAdvancedStatement();
 advancedQuestionUi.render();
 updateLevelControl();
 const exerciseIcons = {
   functions: ChartSpline,
+  graphs: ChartLine,
   economics: TrendingUp,
   motion: Gauge,
   mixed: Shuffle,
@@ -298,6 +367,7 @@ document.querySelectorAll<HTMLElement>("[data-exercise-icon]").forEach((containe
   container.append(createLucideElement(icon, { "aria-hidden": "true", focusable: "false" }));
 });
 newFunction?.addEventListener("click", () => startNewExercise());
+newGraph?.addEventListener("click", startNewGraph);
 newEconomicsFunctions?.addEventListener("click", startNewEconomicsExercise);
 newAdvancedExercise?.addEventListener("click", startNewAdvancedExercise);
 exerciseTabs.forEach((tab, index) => {
@@ -322,8 +392,7 @@ terminologyInputs.forEach((input) => {
     settings = { ...settings, terminologyLevel: Number(input.value) as 1 | 2 | 3 };
     updateLevelControl();
     saveSettings();
-    exercise = regenerateRemainingQuestions(exercise, submittedAnswers.length, settings);
-    renderQuestions();
+    refreshFunctionRounds();
   });
 });
 if (showCalculationPaths) {
@@ -332,6 +401,7 @@ if (showCalculationPaths) {
     settings = { ...settings, showCalculationPaths: showCalculationPaths.checked };
     saveSettings();
     renderQuestions();
+    graphQuestionUi.render();
   });
 }
 if (includeChangeQuestions) {
@@ -339,8 +409,15 @@ if (includeChangeQuestions) {
   includeChangeQuestions.addEventListener("change", () => {
     settings = { ...settings, includeChangeQuestions: includeChangeQuestions.checked };
     saveSettings();
-    exercise = regenerateRemainingQuestions(exercise, submittedAnswers.length, settings);
-    renderQuestions();
+    refreshFunctionRounds();
+  });
+}
+if (includeIntegralQuestions) {
+  includeIntegralQuestions.checked = settings.includeIntegralQuestions === true;
+  includeIntegralQuestions.addEventListener("change", () => {
+    settings = { ...settings, includeIntegralQuestions: includeIntegralQuestions.checked };
+    saveSettings();
+    refreshFunctionRounds();
   });
 }
 if (answerInputMode) {
@@ -352,9 +429,23 @@ if (answerInputMode) {
     saveSettings();
     functionPresentations = new WeakMap();
     renderQuestions();
+    refreshGraphQuestions();
   });
 }
-settingsButton?.addEventListener("click", () => settingsDialog?.showModal());
+function openSettings(graphMode: boolean): void {
+  if (answerInputModeLabel) {
+    answerInputModeLabel.textContent = graphMode ? "Antwortformat der Einzelfragen" : "Antwortformat";
+  }
+  if (integralQuestionsLabel) integralQuestionsLabel.textContent = graphMode
+    ? "Bestimmtes Integral und Stammfunktion" : "Integral und Flächeninhalt";
+  if (answerInputMode) {
+    answerInputMode.options[0].text = graphMode ? "Eingabefelder, wo möglich" : "Nur Eingabefelder";
+    answerInputMode.options[2].text = graphMode ? "Gemischt" : "Gemischt (50/50)";
+  }
+  settingsDialog?.showModal();
+}
+settingsButton?.addEventListener("click", () => openSettings(false));
+graphSettingsButton?.addEventListener("click", () => openSettings(true));
 settingsClose?.addEventListener("click", () => settingsDialog?.close());
 settingsDialog?.addEventListener("click", (event) => {
   if (event.target !== settingsDialog) return;

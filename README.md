@@ -4,6 +4,12 @@ Erster Prototyp einer deutschsprachigen Lernanwendung für Funktionswerte,
 Ableitungen und Kurvendiskussion. Die Oberfläche läuft als PWA im Browser und
 kann mit Tauri als Desktop-Anwendung für Windows, macOS und Linux gebaut werden.
 
+## Projektstand und Agenten
+
+Der aktuelle Implementierungsstand, die Architektur, wichtige Regeln und offene
+Arbeiten stehen in [`PROJECT_STATE.md`](PROJECT_STATE.md). Neue Agenten sollen
+diese Datei zuerst lesen und gemäß [`AGENTS.md`](AGENTS.md) bei Änderungen aktuell halten.
+
 ## Entwicklung
 
 Voraussetzung ist Node.js 20 oder neuer.

@@ -7,18 +7,29 @@ export const EXERCISE_TYPES = [
   "second-inverse",
   "difference-direct",
   "absolute-change-direct",
-  "relative-change-direct"
+  "relative-change-direct",
+  "integral-direct",
+  "integral-inverse",
+  "area-direct",
+  "antiderivative"
 ] as const;
 
 export type ExerciseType = (typeof EXERCISE_TYPES)[number];
 export type TerminologyLevel = 1 | 2 | 3;
+export type MissingEndpoint = "lower" | "upper";
 export type AnswerMode =
   | "direct"
   | "target"
   | "zero"
   | "difference"
   | "absolute-change"
-  | "relative-change";
+  | "relative-change"
+  | "integral"
+  | "integral-endpoint"
+  | "area"
+  | "antiderivative";
+
+export const INTEGRAL_TYPES: readonly ExerciseType[] = ["integral-direct", "integral-inverse", "area-direct", "antiderivative"];
 
 export type TemplateContext = {
   functionName: string;
@@ -26,6 +37,7 @@ export type TemplateContext = {
   argumentValue: string;
   secondArgumentValue: string;
   targetValue: string;
+  missingEndpoint?: MissingEndpoint;
 };
 
 export type QuestionTemplate = {
@@ -326,6 +338,34 @@ const relativeChangeDirect = twoPointTemplates("relative-change", [
   }
 ], CHANGE_LOCATIONS);
 
+const INTEGRATION_BOUNDS = [
+  (lower: string, upper: string, argumentName: string) =>
+    `von ${argumentName} = ${lower} bis ${argumentName} = ${upper}`,
+  (lower: string, upper: string) => `im Intervall [${lower}; ${upper}]`
+];
+
+const integralDirect = INTEGRATION_BOUNDS.map((bounds) => template("integral",
+  ({ argumentValue, secondArgumentValue, argumentName }) =>
+    `Berechnen Sie den Wert des bestimmten Integrals der Funktion ${bounds(argumentValue, secondArgumentValue, argumentName)}.`
+));
+
+const integralInverse = INTEGRATION_BOUNDS.flatMap((bounds) =>
+  [false, true].map((nameEndpoint) =>
+    template("integral-endpoint", ({ argumentValue, argumentName, targetValue, missingEndpoint }) => {
+      const missing = missingEndpoint === "lower" ? "a" : "b";
+      const lower = missing === "a" ? missing : argumentValue;
+      const upper = missing === "b" ? missing : argumentValue;
+      const sought = nameEndpoint ? `von ${missing}` : "der fehlenden Integrationsgrenze";
+      return `Das bestimmte Integral der Funktion ${bounds(lower, upper, argumentName)} hat den Wert ${targetValue}.\nBestimmen Sie alle möglichen Werte ${sought}.`;
+    })
+  )
+);
+
+const areaDirect = INTEGRATION_BOUNDS.map((bounds) => template("area",
+  ({ argumentValue, secondArgumentValue, argumentName }) =>
+    `Berechnen Sie den Flächeninhalt zwischen dem Graphen der Funktion und der x-Achse ${bounds(argumentValue, secondArgumentValue, argumentName)}.`
+));
+
 export const QUESTION_TEMPLATES: Record<ExerciseType, QuestionTemplate[]> = {
   "function-direct": functionDirect,
   "function-inverse": functionInverse,
@@ -335,7 +375,13 @@ export const QUESTION_TEMPLATES: Record<ExerciseType, QuestionTemplate[]> = {
   "second-inverse": secondInverse,
   "difference-direct": differenceDirect,
   "absolute-change-direct": absoluteChangeDirect,
-  "relative-change-direct": relativeChangeDirect
+  "relative-change-direct": relativeChangeDirect,
+  "integral-direct": integralDirect,
+  "integral-inverse": integralInverse,
+  "area-direct": areaDirect,
+  antiderivative: [template("antiderivative", ({ functionName, argumentValue, targetValue }) =>
+    `Bestimme die Stammfunktion von ${functionName}, die durch den Punkt (${argumentValue}|${targetValue}) geht.`
+  )]
 };
 
 export function derivativeOrderForType(type: ExerciseType): 0 | 1 | 2 {

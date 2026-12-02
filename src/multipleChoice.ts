@@ -1,8 +1,11 @@
 import { ANSWER_TOLERANCE, uniqueSorted } from "./answers";
+import type { FunctionPlot } from "./graphPlot";
 import { randomInteger, randomItem, shuffled, type RandomSource } from "./polynomial";
+import { INTEGRAL_TYPES, type ExerciseType } from "./questionTemplates";
 import {
   generateMixedStatementPresentation,
   type StatementContext,
+  type StatementAnswer,
   type StatementPresentation
 } from "./statementQuestions";
 
@@ -10,8 +13,8 @@ export type AnswerInputMode = "text" | "multiple-choice" | "mixed";
 
 export type AnswerPresentation =
   | { kind: "text" }
-  | { kind: "multiple-choice"; choices: number[] }
-  | StatementPresentation;
+  | { kind: "multiple-choice"; choices: number[]; labels?: string[]; graphs?: FunctionPlot[]; singleChoice?: boolean }
+  | StatementPresentation<StatementAnswer>;
 
 const CHOICE_COUNT = 6;
 
@@ -52,7 +55,7 @@ export function generateNumberChoices(
 }
 
 export function createAnswerPresentations(
-  questions: readonly { answers: readonly number[]; derivativeOrder?: number }[],
+  questions: readonly { answers: readonly number[]; derivativeOrder?: number; type?: ExerciseType }[],
   mode: AnswerInputMode,
   random: RandomSource = Math.random,
   statementContext?: StatementContext
@@ -62,25 +65,26 @@ export function createAnswerPresentations(
     : mode === "mixed"
       ? Math.floor(questions.length / 2) + (questions.length % 2 && random() < 0.5 ? 1 : 0)
       : 0;
-  const formats = shuffled(
-    questions.map((_, index) => index < multipleChoiceCount),
-    random
-  );
   const statementCount = statementContext ? Math.floor(multipleChoiceCount / 2) : 0;
-  const statementIndices = new Set(shuffled(
-    formats.flatMap((multipleChoice, index) => multipleChoice ? [index] : []), random
-  ).slice(0, statementCount));
+  const indices = shuffled(questions.map((_, index) => index), random);
+  const statementIndices = new Set(indices.filter((index) => {
+    const type = questions[index].type;
+    return !type || !INTEGRAL_TYPES.includes(type);
+  }).slice(0, statementCount));
+  const numericChoiceIndices = new Set(indices.filter((index) =>
+    !statementIndices.has(index) && questions[index].type !== "antiderivative")
+    .slice(0, multipleChoiceCount - statementIndices.size));
   let secondDerivativeCount = questions.filter((question, index) => (
     !statementIndices.has(index) && question.derivativeOrder === 2
   )).length;
   let emptyCount = questions.filter((question, index) => (
-    !statementIndices.has(index) && question.answers.length === 0
+    !statementIndices.has(index) && question.type !== "antiderivative" && question.answers.length === 0
   )).length;
   return questions.map((question, index): AnswerPresentation => {
-    if (!formats[index]) return { kind: "text" };
-    if (!statementIndices.has(index) || !statementContext) {
+    if (numericChoiceIndices.has(index)) {
       return { kind: "multiple-choice", choices: generateNumberChoices(question.answers, random) };
     }
+    if (!statementIndices.has(index) || !statementContext) return { kind: "text" };
     const quadratic = statementContext.polynomial.coefficients.length === 3;
     for (let attempt = 0; attempt < 1_000; attempt += 1) {
       const presentation = generateMixedStatementPresentation(statementContext, random, !quadratic || secondDerivativeCount < 1);

@@ -6,6 +6,15 @@ export default defineConfig(() => {
 
   return {
     base: "./",
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (/\/node_modules\/(nerdamer|decimal\.js)\//.test(id)) return "symbolic-math";
+          }
+        }
+      }
+    },
     server: {
       port: 5173,
       strictPort: true
@@ -15,7 +24,7 @@ export default defineConfig(() => {
       : [
           VitePWA({
             registerType: "autoUpdate",
-            includeAssets: ["favicon.ico", "icon-192.png", "icon-512.png"],
+            includeAssets: ["favicon.ico", "icon-192.png", "icon-512.png", "third-party-licenses.txt"],
             manifest: {
               name: "Funktionswerttrainer",
               short_name: "Funktionstrainer",
